@@ -61,6 +61,8 @@ HardeningBlueprint (YAML)  ──or──  5-Step Guided Wizard
 
 ## Quick Start
 
+**Start with a scan.** Read the included example, scan a Linux test machine or check a container archive, then use a finding to guide your next image build. [Try a BakeX scan](docs/scan-first.md).
+
 ### Docker Compose (recommended — everything preinstalled)
 
 ```bash

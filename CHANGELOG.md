@@ -31,6 +31,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `bakex scan` runs a local OpenSCAP assessment, reads saved XML results, or checks the configured user in a Docker image archive. Each run produces text and JSON reports with optional strict exit codes.
+
 - **Blueprint `controls` overrides now reach the scanner.** The `controls` block is
   compiled into an XCCDF 1.2 tailoring file (`bakex/openscap/tailoring.py`) and passed to
   `oscap` via `--tailoring-file`, so a rule the blueprint waives is genuinely not

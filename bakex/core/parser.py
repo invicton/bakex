@@ -86,9 +86,8 @@ class SCAPParser:
                     status = "fail"
                     failed += 1
             else:
-                # notchecked, notapplicable, error, etc. — count as pass equivalent
+                # Preserve skipped and indeterminate statuses separately from passes.
                 status = raw_result
-                passed += 1
 
             findings.append(
                 {
@@ -99,7 +98,7 @@ class SCAPParser:
                 }
             )
 
-        total_rules = passed + failed + approved_exceptions
+        total_rules = len(findings)
 
         return {
             "score": score,

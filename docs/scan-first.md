@@ -1,0 +1,44 @@
+# Try a BakeX scan
+
+From the repository checkout, install BakeX in a Python 3.11+ virtual environment with `python -m pip install .`. Start by reading a small illustrative assessment. This path works offline after installation and needs neither a cloud account nor an OpenSCAP installation.
+
+```sh
+bakex scan --results examples/scans/sample-xccdf.xml
+```
+
+Look for one passing rule and one high-severity failure about SSH empty passwords. Open report.txt in the printed directory for the findings in severity order. Report.json includes every rule, its outcome and its ID. Each invocation creates a new private subdirectory under data/scans. Use `--output-dir DIR` to keep the evidence elsewhere. Reading the sample demonstrates the report format. Choose one of the following commands to assess your own target.
+
+## Assess a Linux system
+
+Install the OpenSCAP CLI and obtain a trusted SCAP datastream for that distribution and OS release. Run `oscap info "$DATASTREAM"` to see the profile IDs the file contains. For example, set DATASTREAM to the path of ssg-ubuntu2204-ds.xml on an Ubuntu 22.04 test machine, then run:
+
+```sh
+bakex scan --local "$DATASTREAM" \
+  --profile xccdf_org.ssgproject.content_profile_cis_level1_server \
+  --output-dir ./scan-reports
+```
+
+The scan evaluates the system where the command runs. Inside a container it sees that container. Some rules need elevated read access. Check error, unknown, and notchecked counts before trusting a clean result. A live scan also saves the native results-arf.xml and report.html. It applies no remediation. If you already have one OpenSCAP ARF or XCCDF assessment, use `bakex scan --results /path/to/scan.xml` to read it.
+
+## Check a Linux container image
+
+Use a single-platform local image, such as one you already built. Export it with Docker and check its final runtime configuration:
+
+```sh
+docker image save --output app.tar my-app:local
+bakex scan --archive app.tar
+```
+
+The archive check reads the configured user without starting the image or extracting layers. It passes when the final image declares a positive numeric UID and GID. An omitted user, root, a name alone, or an unspecified group produces a finding. This check covers runtime identity only. Package vulnerabilities and filesystem compliance need separate scans.
+
+## Go from a finding to a recipe
+
+For an OS finding, look up its rule ID in the selected benchmark and review the recommended change for your environment. Record the change in the hardening role or playbook used by the BakeX OS blueprint. Build a disposable image, boot it, and repeat the same assessment with the same content and profile. Compare that rule's outcome and check whether other rules regressed.
+
+For the container identity finding, select an application UID and GID, grant that identity access to the files it needs, and add the corresponding `USER` instruction to the final Containerfile stage. Rebuild, verify the application starts, export the new archive and repeat the check. A change to the Containerfile alone leaves previously built images untouched.
+
+## Share a test result
+
+For a first trial, share the BakeX revision, target OS or image type, profile ID, result counts and one unexpected rule ID. Full OpenSCAP evidence may contain host-specific information. Keep it local unless you have reviewed it for sharing.
+
+For automation, add `--json` to print the complete machine-readable report. By default a completed assessment returns 0 even with findings. Add `--strict` to return 1 for findings or incomplete evidence. An invalid input, missing scanner, or failed assessment returns 2. See the [CLI exit codes](api.md#cli-exit-status-codes).
