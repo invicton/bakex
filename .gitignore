@@ -29,6 +29,7 @@ data/.*_key
 data/.*_salt
 data/.admin_token
 data/audits/
+data/scans/
 data/builds/
 data/local-images/
 data/scap-content/
