@@ -31,6 +31,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Build a Linux container archive or a standalone KVM disk from the BakeX CLI or Linux desktop application. Example Kubernetes Jobs and a scan-to-build walkthrough are included.
+
 - `bakex scan` runs a local OpenSCAP assessment, reads saved XML results, or checks the configured user in a Docker image archive. Each run produces text and JSON reports with optional strict exit codes.
 
 - **Blueprint `controls` overrides now reach the scanner.** The `controls` block is

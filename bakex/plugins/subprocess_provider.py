@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -34,6 +36,12 @@ def _build_params(profile: ComplianceProfile, credentials: dict | None = None) -
         "profile_version": profile.metadata.version,
     }
 
+    if profile.target.provider == "kvm":
+        params["fail_on_findings"] = profile.compliance.fail_on_findings
+        params["severity_threshold"] = profile.compliance.severity_threshold
+        params["controls"] = profile.model_dump()["controls"]
+    if profile.target.output_format:
+        params["output_format"] = profile.target.output_format
     # Pass expanded blueprint sections so subprocess providers can apply them
     if profile.system is not None:
         params["system"] = profile.system.model_dump()
@@ -51,6 +59,8 @@ def _build_params(profile: ComplianceProfile, credentials: dict | None = None) -
         if playbook_path is not None:
             params["prehard_playbook_yaml"] = playbook_path.read_text()
     except Exception as exc:
+        if profile.target.provider == "kvm":
+            raise
         logger.warning("Could not generate pre-hardening playbook: %s", exc)
 
     if credentials:
@@ -83,13 +93,25 @@ def _call_rpc(
         }
     )
 
-    proc = subprocess.run(
+    # A timed-out worker may have launched QEMU or SSH. Reap its process group.
+    with subprocess.Popen(
         [sys.executable, str(script_path)],
-        input=request,
-        capture_output=True,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
-        timeout=timeout_seconds,
-    )
+        start_new_session=True,
+    ) as worker:
+        try:
+            stdout, stderr = worker.communicate(request, timeout=timeout_seconds)
+        except (subprocess.TimeoutExpired, KeyboardInterrupt):
+            try:
+                os.killpg(worker.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            worker.communicate()
+            raise
+        proc = subprocess.CompletedProcess(worker.args, worker.returncode, stdout, stderr)
 
     if proc.stderr:
         for line in proc.stderr.splitlines():
@@ -124,6 +146,7 @@ class SubprocessProvider(BaseProvider):
     Concrete subclasses are created at load time via ``make_subprocess_provider_class``.
     """
 
+    output_dir: Path | None = None
     handles_full_lifecycle: ClassVar[bool] = True
     _script_path: ClassVar[Path]
 
@@ -141,7 +164,9 @@ class SubprocessProvider(BaseProvider):
 
         credentials = get_credentials(self.name)
         params = _build_params(profile, credentials=credentials)
-        result = _call_rpc(self._script_path, "execute_build", params)
+        if self.name == "kvm" and self.output_dir is not None:
+            params["output_dir"] = str(self.output_dir.resolve())
+        result = _call_rpc(self._script_path, "execute_build", params, timeout_seconds=7200)
         if "artifact_id" not in result:
             raise RuntimeError(f"execute_build response from {self._script_path.name} missing 'artifact_id'")
         return ProviderResult(

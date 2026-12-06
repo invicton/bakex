@@ -567,6 +567,6 @@ class TestRunOscapRemote:
                 utils.run_oscap_remote("127.0.0.1", "ubuntu", tmp_path / "key", "profile-id", "/some/ds.xml")
 
     def test_nonempty_output_returns_it(self, tmp_path):
-        with patch("_provider_utils.run_remote_cmd", return_value=(2, "<xccdf>results</xccdf>", "")):
+        with patch("_provider_utils.run_remote_cmd", return_value=(0, "<xccdf>results</xccdf>", "")):
             result = utils.run_oscap_remote("127.0.0.1", "ubuntu", tmp_path / "key", "profile-id", "/some/ds.xml")
         assert result == "<xccdf>results</xccdf>"

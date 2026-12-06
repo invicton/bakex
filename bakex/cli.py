@@ -92,12 +92,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_build = sub.add_parser(
         "build",
         aliases=["bake"],
-        help="Build a hardened image from a blueprint file or a bundled blueprint name",
+        help="Build an OS blueprint or export a Linux Containerfile / Dockerfile",
     )
     p_build.add_argument(
         "blueprint",
         metavar="FILE|NAME",
-        help="Path to a blueprint YAML file, or the name of a bundled blueprint",
+        help="OS blueprint file or bundled name, or a Containerfile / Dockerfile path",
     )
     p_build.add_argument(
         "--output-dir",
@@ -111,6 +111,9 @@ def _build_parser() -> argparse.ArgumentParser:
         dest="as_json",
         help="Emit the final job record as JSON",
     )
+
+    p_build.add_argument("--tag", help="Tag for an exported container image")
+    p_build.add_argument("--platform", help="Container target such as linux/amd64 (default: builder native)")
 
     return parser
 
@@ -230,54 +233,78 @@ def _cmd_blueprints(as_json: bool) -> int:
     return 0
 
 
-def _cmd_build(blueprint: str, output_dir: Path, as_json: bool) -> int:
-    """Build an image from a blueprint. Exit 0 on COMPLETE, 1 otherwise."""
-    import asyncio  # noqa: PLC0415
+def _cmd_build(args: argparse.Namespace) -> int:
+    import asyncio
+    import json
+    import subprocess
+    import tarfile
+    import uuid
 
-    from bakex.core import builder as build_service  # noqa: PLC0415
+    import yaml
 
-    profile = _resolve_blueprint(blueprint)
-    if profile is None:
-        print(
-            f"bakex: blueprint '{blueprint}' not found (not a file, and no bundled blueprint has that name)",
-            file=sys.stderr,
-        )
-        return 1
+    from bakex.core.container_build import build_container, is_containerfile
 
-    output_dir.mkdir(parents=True, exist_ok=True)
-    job = build_service.BuildJob(
-        profile_name=profile.metadata.name,
-        provider_name=profile.target.provider,
-    )
-    if not as_json:
-        print(f"Building '{profile.metadata.name}' ({profile.target.provider}) → job {job.id}")
+    path = Path(args.blueprint)
+    container = is_containerfile(path)
+    record = {
+        "id": str(uuid.uuid4()),
+        "profile_name": args.blueprint,
+        "provider_name": "buildx" if container else None,
+        "status": "failed",
+        "artifact_id": None,
+        "error": None,
+    }
+    try:
+        if container:
+            record.update(build_container(path, args.output_dir, record["id"], args.tag, args.platform))
+            record["status"] = "complete"
+        else:
+            from bakex.config import settings
+            from bakex.core import builder
+            from bakex.plugins.registry import registry
 
-    asyncio.run(build_service.run_build(profile, output_dir, job))
+            if args.tag or args.platform:
+                raise ValueError("--tag and --platform apply to container builds")
+            profile = _resolve_blueprint(args.blueprint)
+            if profile is None:
+                raise ValueError(f"blueprint '{args.blueprint}' not found (not a file or bundled blueprint)")
+            record.update(profile_name=profile.metadata.name, provider_name=profile.target.provider)
+            # A standalone CLI process does not run FastAPI's lifespan hook.
+            registry.load(settings.plugins_dir_absolute, strict=settings.strict_plugins)
+            from bakex.api.integrations import credential_store
 
-    if as_json:
-        import json  # noqa: PLC0415
-
-        print(
-            json.dumps(
-                {
-                    "id": job.id,
-                    "profile_name": job.profile_name,
-                    "provider_name": job.provider_name,
-                    "status": job.status.value,
-                    "artifact_id": job.result.artifact_id if job.result else None,
-                    "error": job.error,
-                },
-                indent=2,
+            credential_store.load()
+            args.output_dir.mkdir(parents=True, exist_ok=True)
+            job = builder.BuildJob(
+                id=record["id"], profile_name=profile.metadata.name, provider_name=profile.target.provider
             )
-        )
-    else:
-        for line in job.log:
-            print(line)
-        print(f"\nStatus: {job.status.value}")
-        if job.error:
-            print(f"Error: {job.error}", file=sys.stderr)
+            asyncio.run(builder.run_build(profile, args.output_dir, job))
+            record.update(status=job.status.value, error=job.error)
+            if job.result:
+                record.update(artifact_id=job.result.artifact_id, artifact_type=job.result.artifact_type)
+            if not args.as_json:
+                for line in job.log:
+                    print(line)
+    except (
+        OSError,
+        ValueError,
+        RuntimeError,
+        KeyError,
+        yaml.YAMLError,
+        tarfile.TarError,
+        subprocess.CalledProcessError,
+    ) as exc:
+        record["error"] = str(exc)
 
-    return 0 if job.status == build_service.BuildStatus.COMPLETE else 1
+    if args.as_json:
+        print(json.dumps(record, indent=2))
+    elif record["error"]:
+        print(f"bakex build: {record['error']}", file=sys.stderr)
+    else:
+        print(f"Status: {record['status']}")
+        if record["artifact_id"]:
+            print(f"Artifact: {record['artifact_id']}")
+    return 0 if record["status"] == "complete" else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -311,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
         return scan_command(args)
 
     if command == "build":
-        return _cmd_build(args.blueprint, args.output_dir, args.as_json)
+        return _cmd_build(args)
 
     # No command given: show help, signal misuse.
     parser.print_help()

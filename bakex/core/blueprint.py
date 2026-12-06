@@ -56,6 +56,7 @@ class TargetSpec(BaseModel):
     base_image: str  # AMI ID, GCP image family, Azure offer, VMID, etc.
     instance_type: str = ""  # Provider-specific VM size: "t3.medium", "e2-medium", "Standard_B2s"
     root_volume_size_gb: int = 20  # Root disk size in GB
+    output_format: Literal["qcow2", "raw"] | None = None  # KVM disk export
     extra_volumes: list[ExtraVolume] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -69,6 +70,8 @@ class TargetSpec(BaseModel):
         be a perfectly good third-party plugin. We therefore only object when
         *both* sides are catalogued and the catalog says the pair is invalid.
         """
+        if self.output_format and self.provider != "kvm":
+            raise ValueError("target.output_format applies to KVM disk builds")
         entry = OS_CATALOG.get(self.os)
         if entry is None or self.provider not in PROVIDER_CATALOG:
             return self

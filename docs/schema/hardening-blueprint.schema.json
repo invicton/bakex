@@ -381,6 +381,22 @@
           "title": "Root Volume Size Gb",
           "type": "integer"
         },
+        "output_format": {
+          "anyOf": [
+            {
+              "enum": [
+                "qcow2",
+                "raw"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Format"
+        },
         "extra_volumes": {
           "items": {
             "$ref": "#/$defs/ExtraVolume"

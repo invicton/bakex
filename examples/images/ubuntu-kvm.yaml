@@ -1,0 +1,18 @@
+bakex_version: "0.6.0"
+kind: HardeningBlueprint
+metadata:
+  name: ubuntu22-kvm
+  version: "1.0"
+target:
+  os: ubuntu22.04
+  provider: kvm
+  base_image: ubuntu22.04
+  output_format: qcow2
+hardening:
+  strategy: ansible-galaxy
+  role: auto
+  profile_tier: cis-l1
+compliance:
+  benchmark: xccdf_org.ssgproject.content_benchmark_UBUNTU2204
+  profile: xccdf_org.ssgproject.content_profile_cis_level1_server
+  datastream: /usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml

@@ -179,9 +179,9 @@ def create_overlay(base_path: Path, overlay_path: Path, size_gb: int | None = No
     subprocess.run(cmd, check=True, capture_output=True, text=True)
 
 
-def convert_to_raw(qcow2_path: Path, raw_path: Path) -> None:
+def export_disk(qcow2_path: Path, destination: Path, output_format: str) -> None:
     subprocess.run(
-        ["qemu-img", "convert", "-O", "raw", str(qcow2_path), str(raw_path)],
+        ["qemu-img", "convert", "-O", output_format, str(qcow2_path), str(destination)],
         check=True,
         capture_output=True,
         text=True,

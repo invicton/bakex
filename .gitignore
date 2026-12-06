@@ -61,3 +61,7 @@ CLAUDE.local.md
 
 # Build output for the stratumoss tombstone distribution
 packaging/stratumoss/dist/
+
+# Local Buildx client configuration and example image exports
+.bakex-builder/
+artifacts/
