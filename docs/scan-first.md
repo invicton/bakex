@@ -37,6 +37,15 @@ For an OS finding, look up its rule ID in the selected benchmark and review the 
 
 For the container identity finding, select an application UID and GID, grant that identity access to the files it needs, and add the corresponding `USER` instruction to the final Containerfile stage. Rebuild, verify the application starts, export the new archive and repeat the check. A change to the Containerfile alone leaves previously built images untouched.
 
+With the Buildx worker configured as described in the [image build guide](build-images.md), try the included non-root example:
+
+```sh
+bakex build examples/images/nonroot-linux/Containerfile --output-dir ./artifacts --json > build.json
+bakex scan --archive "$(jq -er '.artifact_id' build.json)" --strict
+```
+
+The scan reports the configured UID and GID. For an OS build, use `bakex scan --results` on the scan.xml from the KVM build directory to see which controls passed and which still block export.
+
 ## Share a test result
 
 For a first trial, share the BakeX revision, target OS or image type, profile ID, result counts and one unexpected rule ID. Full OpenSCAP evidence may contain host-specific information. Keep it local unless you have reviewed it for sharing.

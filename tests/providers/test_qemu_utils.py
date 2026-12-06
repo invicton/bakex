@@ -164,7 +164,7 @@ def test_create_overlay_without_size_omits_size_arg(qemu, tmp_path):
 
 def test_convert_to_raw_invokes_qemu_img_convert(qemu, tmp_path):
     with patch.object(qemu.subprocess, "run") as mock_run:
-        qemu.convert_to_raw(tmp_path / "in.qcow2", tmp_path / "out.raw")
+        qemu.export_disk(tmp_path / "in.qcow2", tmp_path / "out.raw", "raw")
     args = mock_run.call_args[0][0]
     assert args[:3] == ["qemu-img", "convert", "-O"]
     assert "raw" in args

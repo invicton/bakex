@@ -358,7 +358,7 @@ def install_ansible_on_remote(host: str, user: str, key_path: Path, port: int = 
         "  yum install -y ansible; "
         "fi"
     )
-    run_remote_cmd(host, user, key_path, f"sudo bash -c '{script}'", timeout=300, port=port)
+    run_remote_cmd(host, user, key_path, f"sudo bash -c '{script}'", timeout=900, port=port)
     logger.info("Ansible ready on %s", host)
 
 
@@ -643,16 +643,8 @@ def install_oscap_on_remote(
 ) -> None:
     """Ensure oscap and the target's SCAP content are available on the remote.
 
-    Debian-family targets: installs `openscap-scanner` alone (bundling it
-    with `scap-security-guide` or `ssg-debderived` — Debian package names
-    that don't correspond to real Debian/Ubuntu packages under those exact
-    names for this purpose — previously failed the *entire* install even
-    where openscap-scanner itself is available). Ubuntu 22.04 additionally
-    lacks `openscap-scanner` via apt in any channel (first appears in 24.04),
-    so this is a no-op there — the datastream-download fallback below still
-    provides real SCAP content, but the `oscap` binary itself is still
-    missing on 22.04 specifically until it's built from source (a separate,
-    tracked follow-up).
+    Ubuntu 22.04 ships the scanner in libopenscap8. Newer Debian-family
+    releases use openscap-scanner.
 
     If *datastream* is given and isn't already present on the remote after
     the package-manager attempt, downloads the matching content from a
@@ -660,10 +652,11 @@ def install_oscap_on_remote(
     path — this is what unblocks real compliance scanning on targets whose
     package manager doesn't ship SCAP content at all.
     """
+    scanner = "libopenscap8" if os_name == "ubuntu22.04" else "openscap-scanner"
     script = (
         "if command -v apt-get >/dev/null 2>&1; then "
         "  export DEBIAN_FRONTEND=noninteractive; "
-        "  apt-get install -y openscap-scanner 2>&1; "
+        f"  apt-get install -y {scanner} 2>&1; "
         "elif command -v dnf >/dev/null 2>&1; then "
         "  dnf install -y openscap openscap-scanner scap-security-guide 2>&1; "
         "elif command -v yum >/dev/null 2>&1; then "
@@ -718,29 +711,20 @@ def run_oscap_remote(
 ) -> str:
     """Run ``oscap xccdf eval`` on *host* and return the XCCDF results XML.
 
-    oscap exits with code 2 when findings are present (not an error for our
-    purposes) — but since this command chains "oscap ...; cat results_path"
-    with a plain `;`, the exit code actually observed here is `cat`'s, not
-    oscap's, so it isn't a reliable success signal either way. What *is*
-    reliable: if oscap never ran at all (binary missing, e.g. Ubuntu 22.04
-    with no apt package for it) or the datastream is missing/invalid, no
-    results file gets created and `cat` produces no output — that case must
-    raise, not silently return an empty string as if it were a real (if
-    empty) scan result.
-
-    Raises:
-        RuntimeError: if no results were produced (see above).
+    OpenSCAP returns 2 for a completed scan with findings. Other nonzero
+    exit codes invalidate the result. Keep progress output out of the XML.
     """
+    from shlex import quote
+
+    result = quote(results_path)
     cmd = (
-        f"sudo oscap xccdf eval "
-        f"--profile {profile_id} "
-        f"--results {results_path} "
-        f"--report /tmp/bakex-oscap-report.html "
-        f"{datastream}; "
-        f"cat {results_path}"
+        f"sudo rm -f -- {result} && "
+        f"{{ sudo oscap xccdf eval --profile {quote(profile_id)} --results {result} "
+        f"--report /tmp/bakex-oscap-report.html {quote(datastream)} >&2; rc=$?; "
+        f'[ "$rc" -eq 0 ] || [ "$rc" -eq 2 ]; }} && sudo cat -- {result}'
     )
-    _, stdout, stderr = run_remote_cmd(host, user, key_path, cmd, timeout=timeout, check=False, port=port)
-    if not stdout.strip():
+    rc, stdout, stderr = run_remote_cmd(host, user, key_path, cmd, timeout=timeout, check=False, port=port)
+    if rc or not stdout.strip():
         raise RuntimeError(
             f"oscap produced no results on {host} (datastream={datastream!r}) — "
             f"the oscap binary or SCAP content is likely missing on this target. "

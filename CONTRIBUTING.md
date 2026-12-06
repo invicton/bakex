@@ -69,10 +69,8 @@ apt install openscap-scanner ansible openssh-client
 > downloads the matching content directly from a
 > [ComplianceAsCode/content](https://github.com/ComplianceAsCode/content)
 > GitHub release (checksum-verified, cached locally) instead — the same
-> workaround a real user independently found for this exact gap. **Ubuntu
-> 22.04 still can't run a scan at all**, though, since it additionally lacks
-> the `openscap-scanner` binary itself via apt in any channel (first appears
-> in 24.04) — building `openscap` from source there is a tracked follow-up.
+> workaround a real user independently found for this exact gap. Ubuntu
+> 22.04 provides the oscap executable in libopenscap8.
 > Hardening (Ansible-Lockdown) is unaffected either way; only the OpenSCAP
 > scan step is.
 

@@ -120,6 +120,8 @@ def execute_build(params: dict) -> dict:
     """
     _require_binaries()
     credentials = params.get("credentials", {}) or {}
+    if params.get("arch", "x86_64") not in ("x86_64", "amd64"):
+        raise ValueError("The KVM provider currently boots x86_64 guests")
     os_name = params.get("os", "ubuntu22.04")
     base_image_ref = params.get("base_image", "") or os_name
     profile_name = params.get("profile_name", "unnamed")
@@ -138,16 +140,20 @@ def execute_build(params: dict) -> dict:
     ssh_user = utils.default_ssh_user(os_name)
 
     job_id = str(uuid.uuid4())
-    build_dir = _BUILDS_DIR / job_id
-    build_dir.mkdir(parents=True, exist_ok=True)
+    build_dir = Path(params.get("output_dir") or _BUILDS_DIR) / job_id
+    build_dir.mkdir(mode=0o700, parents=True)
 
     base_path = qemu.resolve_base_image(base_image_ref, os_name, _LOCAL_IMAGES_DIR)
-    overlay_path = build_dir / "overlay.qcow2"
-    qemu.create_overlay(base_path, overlay_path, size_gb=disk_gb)
 
     proc = None
-    with tempfile.TemporaryDirectory(prefix="bakex-kvm-") as tmpdir:
+    final_image_path = build_dir / f"image.{output_format}"
+    with (
+        tempfile.TemporaryDirectory(prefix="bakex-kvm-") as tmpdir,
+        tempfile.TemporaryDirectory(prefix=".working-", dir=build_dir) as diskdir,
+    ):
         tmp = Path(tmpdir)
+        overlay_path = Path(diskdir) / "overlay.qcow2"
+        qemu.create_overlay(base_path, overlay_path, size_gb=disk_gb)
         key_path, pub_key = utils.generate_ssh_keypair(tmp)
         seed_iso = qemu.build_seed_iso(tmp, pub_key, ssh_user, hostname=f"bakex-{job_id[:8]}")
         ssh_port = qemu.find_free_port()
@@ -179,34 +185,49 @@ def execute_build(params: dict) -> dict:
             utils.install_oscap_on_remote(
                 host_ip, ssh_user, key_path, os_name=os_name, datastream=datastream, port=ssh_port
             )
-            utils.run_oscap_remote(host_ip, ssh_user, key_path, profile_id, datastream, port=ssh_port)
+            xml = utils.run_oscap_remote(host_ip, ssh_user, key_path, profile_id, datastream, port=ssh_port)
+            (build_dir / "scan.xml").write_text(xml)
+            from bakex.core.parser import SCAPParser
+
+            report = SCAPParser.parse_report(xml, {"controls": params.get("controls", {})})
+            findings = report["findings"]
+            if not any(f["status"] in ("pass", "fail", "approved_exception") for f in findings):
+                raise RuntimeError(f"No evaluated rules in {build_dir / 'scan.xml'}")
+            if params.get("fail_on_findings"):
+                levels = ["low", "medium", "high", "critical"]
+                threshold = levels.index(params.get("severity_threshold", "medium"))
+                if any(
+                    f["status"] in ("error", "unknown")
+                    or (f["status"] == "fail" and f["severity"] not in levels[:threshold])
+                    for f in findings
+                ):
+                    raise RuntimeError(f"Compliance gate failed. See {build_dir / 'scan.xml'}")
 
             utils.cleanup_instance_history_remote(host_ip, ssh_user, key_path, port=ssh_port)
 
             logger.info("Shutting down guest cleanly…")
-            utils.run_remote_cmd(
-                host_ip, ssh_user, key_path, "sudo shutdown -h now", check=False, timeout=30, port=ssh_port
+            # Remove the build key in this final SSH session. Cloud-init
+            # will provision fresh machine identity and access on first boot.
+            cleanup = (
+                "sudo cloud-init clean --logs --machine-id && "
+                "sudo rm -f /etc/ssh/ssh_host_* && "
+                "sed -i '/bakex-ephemeral-build$/d' ~/.ssh/authorized_keys && "
+                "sudo systemctl --no-block poweroff"
             )
+            utils.run_remote_cmd(host_ip, ssh_user, key_path, cleanup, timeout=30, port=ssh_port)
             if not qemu.wait_for_process_exit(proc, timeout=_SHUTDOWN_TIMEOUT):
-                logger.warning("Guest did not shut down within %ds — terminating QEMU", _SHUTDOWN_TIMEOUT)
-                qemu.terminate_qemu(proc)
+                raise RuntimeError("Guest did not shut down cleanly; disk export cancelled")
             proc = None  # already exited/terminated
 
         finally:
             if proc is not None:
                 qemu.terminate_qemu(proc)
 
-    final_image_path = overlay_path
-    if output_format == "raw":
-        raw_path = build_dir / "image.raw"
-        qemu.convert_to_raw(overlay_path, raw_path)
-        overlay_path.unlink(missing_ok=True)
-        final_image_path = raw_path
-    else:
-        final_image_path = build_dir / "image.qcow2"
-        overlay_path.rename(final_image_path)
+        pending = Path(diskdir) / final_image_path.name
+        qemu.export_disk(overlay_path, pending, output_format)
+        checksum = qemu.sha256_file(pending)
+        pending.replace(final_image_path)
 
-    checksum = qemu.sha256_file(final_image_path)
     (build_dir / f"{final_image_path.name}.sha256").write_text(f"{checksum}  {final_image_path.name}\n")
     metadata = {
         "profile_name": profile_name,

@@ -143,7 +143,16 @@ bakex build examples/images/nonroot-linux/Containerfile --output-dir ./artifacts
 bakex scan --archive ./artifacts/<artifact-id>.tar --strict
 ```
 
-For hardened qcow2 or raw OS disks, see the [single-command build guide](https://github.com/invicton/bakex/blob/feat/scan-to-image-builds/docs/build-images.md). The desktop app and Kubernetes Job examples are documented there. The scan commands are under review in [PR #120](https://github.com/invicton/bakex/pull/120), and the build workflows are in [PR #121](https://github.com/invicton/bakex/pull/121).
+For hardened qcow2 or raw OS disks, see the [single-command build guide](docs/build-images.md). The desktop app and Kubernetes Job examples are documented there.
+
+### Build from a scan finding
+
+The scan report can guide an OS blueprint or a Containerfile. Build a Linux container archive with Docker Buildx:
+
+```bash
+bakex build examples/images/nonroot-linux/Containerfile --output-dir ./artifacts --json
+bakex scan --archive ./artifacts/<artifact-id>.tar --strict
+```
 
 ## Validate blueprints in CI
 

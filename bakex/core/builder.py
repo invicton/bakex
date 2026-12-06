@@ -18,6 +18,7 @@ from bakex.core.playbook_gen import generate_prehard_playbook
 from bakex.openscap import scanner as oscap_scanner
 from bakex.plugins.base_provider import ProviderResult
 from bakex.plugins.registry import registry
+from bakex.plugins.subprocess_provider import SubprocessProvider
 
 logger = logging.getLogger(__name__)
 
@@ -89,6 +90,9 @@ async def run_build(profile: ComplianceProfile, output_dir: Path, job: BuildJob 
 
     provider_cls = registry.get(profile.target.provider)
     provider = provider_cls()
+
+    if isinstance(provider, SubprocessProvider):
+        provider.output_dir = output_dir
 
     handles_full = getattr(provider_cls, "handles_full_lifecycle", False)
 

@@ -1,0 +1,37 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: bakex-os-
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+      - name: build
+        image: bakex-single-command:local
+        imagePullPolicy: IfNotPresent
+        command: [bakex, build, /recipes/blueprint.yaml, --output-dir, /out, --json]
+        env: [{name: HOME, value: /tmp}]
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources:
+          requests: {cpu: "2", memory: 3Gi}
+          limits: {devices.kubevirt.io/kvm: "1", memory: 4Gi}
+        volumeMounts:
+        - {name: recipes, mountPath: /recipes, readOnly: true}
+        - {name: state, mountPath: /app/data}
+        - {name: artifacts, mountPath: /out}
+      volumes:
+      - name: recipes
+        configMap: {name: bakex-os-recipe}
+      - name: state
+        emptyDir: {}
+      - name: artifacts
+        persistentVolumeClaim: {claimName: bakex-artifacts}

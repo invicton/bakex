@@ -136,7 +136,7 @@ def mocked_build_env(kvm, tmp_path, monkeypatch):
         overlay_path.parent.mkdir(parents=True, exist_ok=True)
         overlay_path.write_bytes(b"fake overlay content")
 
-    def fake_convert_to_raw(qcow2_path, raw_path):
+    def fake_export_disk(qcow2_path, raw_path, output_format):
         raw_path.write_bytes(b"fake raw content")
 
     with (
@@ -147,7 +147,7 @@ def mocked_build_env(kvm, tmp_path, monkeypatch):
         patch.object(kvm.qemu, "launch_qemu", return_value=fake_proc) as mock_launch,
         patch.object(kvm.qemu, "wait_for_process_exit", return_value=True),
         patch.object(kvm.qemu, "terminate_qemu") as mock_terminate,
-        patch.object(kvm.qemu, "convert_to_raw", side_effect=fake_convert_to_raw) as mock_convert,
+        patch.object(kvm.qemu, "export_disk", side_effect=fake_export_disk) as mock_convert,
         patch.object(kvm.qemu, "sha256_file", return_value="deadbeef" * 8),
         patch.object(kvm.utils, "generate_ssh_keypair", return_value=(tmp_path / "key", "ssh-rsa AAAA fake")),
         patch.object(kvm.utils, "wait_for_ssh"),
@@ -157,7 +157,11 @@ def mocked_build_env(kvm, tmp_path, monkeypatch):
         patch.object(kvm.utils, "run_prehard_ansible_remote"),
         patch.object(kvm.utils, "run_hardening_remote") as mock_harden,
         patch.object(kvm.utils, "install_oscap_on_remote"),
-        patch.object(kvm.utils, "run_oscap_remote", return_value="<xml/>"),
+        patch.object(
+            kvm.utils,
+            "run_oscap_remote",
+            return_value='<TestResult xmlns="http://checklists.nist.gov/xccdf/1.2"><rule-result idref="test"><result>pass</result></rule-result></TestResult>',
+        ),
         patch.object(kvm.utils, "cleanup_instance_history_remote"),
         patch.object(kvm.utils, "run_remote_cmd"),
     ):
@@ -165,7 +169,7 @@ def mocked_build_env(kvm, tmp_path, monkeypatch):
             "create_overlay": mock_create_overlay,
             "launch_qemu": mock_launch,
             "terminate_qemu": mock_terminate,
-            "convert_to_raw": mock_convert,
+            "export_disk": mock_convert,
             "run_hardening_remote": mock_harden,
         }
 
@@ -185,7 +189,7 @@ def test_execute_build_returns_qcow2_artifact(kvm, mocked_build_env, tmp_path):
     assert result["status"] == "success"
     assert result["artifact_type"] == "qcow2"
     assert Path(result["artifact_id"]).name == "image.qcow2"
-    mocked_build_env["convert_to_raw"].assert_not_called()
+    assert mocked_build_env["export_disk"].call_args.args[-1] == "qcow2"
 
     build_dir = Path(result["artifact_id"]).parent
     assert (build_dir / "metadata.json").is_file()
@@ -204,7 +208,7 @@ def test_execute_build_converts_to_raw_when_requested(kvm, mocked_build_env):
         }
     )
     assert result["artifact_type"] == "raw"
-    mocked_build_env["convert_to_raw"].assert_called_once()
+    mocked_build_env["export_disk"].assert_called_once()
 
 
 def test_execute_build_rejects_invalid_output_format(kvm, mocked_build_env):
@@ -243,3 +247,16 @@ def test_kvm_provider_loaded_as_subprocess():
     providers, _ = load_providers(Path("plugins/providers"))
     assert "kvm" in providers
     assert providers["kvm"].handles_full_lifecycle is True
+
+
+def test_kvm_rejects_high_finding_before_disk_export(kvm, mocked_build_env):
+    kvm.utils.run_oscap_remote.return_value = (
+        '<TestResult xmlns="http://checklists.nist.gov/xccdf/1.2">'
+        '<rule-result idref="test" severity="high"><result>fail</result></rule-result></TestResult>'
+    )
+    with pytest.raises(RuntimeError, match="Compliance gate failed"):
+        kvm.execute_build({"fail_on_findings": True})
+    assert not list(kvm._BUILDS_DIR.rglob("*.qcow2"))
+    assert len(list(kvm._BUILDS_DIR.rglob("scan.xml"))) == 1
+    mocked_build_env["export_disk"].assert_not_called()
+    mocked_build_env["terminate_qemu"].assert_called_once()

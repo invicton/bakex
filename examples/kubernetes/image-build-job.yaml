@@ -1,0 +1,54 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: bakex-build-
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+      - name: select-worker
+        image: bakex-single-command:local
+        imagePullPolicy: IfNotPresent
+        command: [docker, buildx, create, --driver, remote, --name, image-worker,
+                  --driver-opt, "cacert=/tls/ca.pem,cert=/tls/cert.pem,key=/tls/key.pem,servername=buildkitd",
+                  "tcp://buildkitd:1234"]
+        env:
+        - {name: DOCKER_CONFIG, value: /config}
+        - {name: HOME, value: /tmp}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        volumeMounts:
+        - {name: config, mountPath: /config}
+        - {name: tls, mountPath: /tls, readOnly: true}
+      containers:
+      - name: build
+        image: bakex-single-command:local
+        imagePullPolicy: IfNotPresent
+        command: [bakex, build, /recipes/Containerfile, --output-dir, /out, --json]
+        env:
+        - {name: DOCKER_CONFIG, value: /config}
+        - {name: BUILDX_BUILDER, value: image-worker}
+        - {name: HOME, value: /tmp}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        volumeMounts:
+        - {name: config, mountPath: /config}
+        - {name: tls, mountPath: /tls, readOnly: true}
+        - {name: recipes, mountPath: /recipes, readOnly: true}
+        - {name: artifacts, mountPath: /out}
+      volumes:
+      - name: config
+        emptyDir: {medium: Memory}
+      - name: tls
+        secret: {secretName: bakex-buildkit-client, defaultMode: 0440}
+      - name: recipes
+        configMap: {name: bakex-recipe}
+      - name: artifacts
+        persistentVolumeClaim: {claimName: bakex-artifacts}

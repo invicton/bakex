@@ -37,6 +37,10 @@ class Settings(BaseSettings):
             bundled = paths.BUNDLED_DIR / "profiles"
             if bundled.is_dir():
                 self.profiles_dir = bundled
+        if "plugins_dir" not in self.model_fields_set and not self.plugins_dir.is_dir():
+            bundled = paths.BUNDLED_DIR / "plugins" / "providers"
+            if bundled.is_dir():
+                self.plugins_dir = bundled
         if "catalog_dir" not in self.model_fields_set and not self.catalog_dir.is_dir():
             bundled = paths.BUNDLED_DIR / "plugins" / "catalog"
             if bundled.is_dir():

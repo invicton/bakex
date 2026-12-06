@@ -6,4 +6,13 @@ __pycache__
 tests/
 .env
 .pytest_cache
-data/scans/
+data/
+PLAN.md
+dist/
+.env.*
+profiles/user/
+profiles/community/
+.bakex-builder/
+artifacts/
+.coverage
+.ruff_cache/
