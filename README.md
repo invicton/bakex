@@ -61,9 +61,15 @@ HardeningBlueprint (YAML)  ──or──  5-Step Guided Wizard
 
 ## Quick Start
 
-**Start with a scan.** Read the included example, scan a Linux test machine or check a container archive, then use a finding to guide your next image build. [Try a BakeX scan](docs/scan-first.md).
+**Start with a scan.** Read a sample assessment, scan a Linux test machine or check a container archive, then use a finding to guide your next image build. [Try a BakeX scan](docs/scan-first.md).
 
-To build a Linux container archive or a hardened VM disk, use the same recipe from the CLI, BakeX runner container, Kubernetes Job, or Linux desktop. See the [single-command image build guide](docs/build-images.md).
+```bash
+pip install bakex
+bakex scan --results examples/scans/sample-xccdf.xml
+bakex scan --archive app.tar
+```
+
+Use `bakex scan --local "$DATASTREAM" --profile "$PROFILE_ID"` to assess a Linux system with OpenSCAP. Each run saves text and JSON reports under `data/scans/`. Add `--json` for machine-readable output or `--strict` to return exit code 1 when findings or incomplete checks remain. The container archive check covers the configured runtime UID and GID.
 
 ### Docker Compose (recommended — everything preinstalled)
 
@@ -127,6 +133,26 @@ uv run uvicorn bakex.main:app --reload --port 8000
 **No cloud account?** The `kvm` provider builds hardened qcow2/raw images
 entirely on your machine (QEMU/KVM + `cloud-image-utils` required). Full
 first-run walkthrough: [Getting Started](docs/getting-started.md).
+
+### Build from a scan finding
+
+The scan report can guide an OS blueprint or a Containerfile. Build a Linux container archive with Docker Buildx:
+
+```bash
+bakex build examples/images/nonroot-linux/Containerfile --output-dir ./artifacts --json
+bakex scan --archive ./artifacts/<artifact-id>.tar --strict
+```
+
+For hardened qcow2 or raw OS disks, see the [single-command build guide](docs/build-images.md). The desktop app and Kubernetes Job examples are documented there.
+
+### Build from a scan finding
+
+The scan report can guide an OS blueprint or a Containerfile. Build a Linux container archive with Docker Buildx:
+
+```bash
+bakex build examples/images/nonroot-linux/Containerfile --output-dir ./artifacts --json
+bakex scan --archive ./artifacts/<artifact-id>.tar --strict
+```
 
 ## Validate blueprints in CI
 
