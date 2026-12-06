@@ -137,6 +137,14 @@ should emit. An alias is exactly equivalent: same arguments, same output, same e
 
 ## CLI Exit Status Codes
 
+`bakex scan` supports `--local DATASTREAM --profile ID`, `--archive IMAGE.tar`, or `--results REPORT.xml`. Use `--output-dir DIR` for per-run evidence and `--json` for machine output. See the [scan walkthrough](scan-first.md).
+
+| Scan exit code | Meaning |
+| --- | --- |
+| 0 | Completed in report mode, or strict mode passed. Read the outcome and counts. |
+| 1 | Strict mode found failures or incomplete evidence. The report is saved. |
+| 2 | Invalid arguments, unreadable input, scanner error, or report write failure. |
+
 The `bakex` command-line interface uses the following exit codes. Aliases share the exit
 codes of the command they resolve to.
 

@@ -79,6 +79,16 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Emit machine-readable JSON results (for CI / agents)",
     )
 
+    scan = sub.add_parser("scan", help="Assess this Linux system, a saved image, or OpenSCAP results")
+    target = scan.add_mutually_exclusive_group(required=True)
+    target.add_argument("--local", type=Path, metavar="DATASTREAM", help="Run OpenSCAP on this machine")
+    target.add_argument("--results", type=Path, metavar="XML", help="Read one saved ARF or XCCDF assessment")
+    target.add_argument("--archive", type=Path, metavar="TAR", help="Check the final user in a Docker image archive")
+    scan.add_argument("--profile", help="XCCDF profile ID for --local")
+    scan.add_argument("--output-dir", type=Path, default=Path("data/scans"), help="Parent for per-run reports")
+    scan.add_argument("--json", action="store_true", help="Print the complete JSON report")
+    scan.add_argument("--strict", action="store_true", help="Exit 1 for findings or incomplete assessments")
+
     p_build = sub.add_parser(
         "build",
         aliases=["bake"],
@@ -294,6 +304,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if command == "validate":
         return _cmd_validate(args.files, args.as_json)
+
+    if command == "scan":
+        from bakex.core.scan import scan_command
+
+        return scan_command(args)
 
     if command == "build":
         return _cmd_build(args.blueprint, args.output_dir, args.as_json)

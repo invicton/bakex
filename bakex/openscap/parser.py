@@ -22,7 +22,7 @@ RESULT_NOT_APPLICABLE = "notapplicable"
 RESULT_ERROR = "error"
 
 
-def parse_arf(arf_path: Path) -> dict:
+def parse_arf(arf_path: Path, *, require_single: bool = False) -> dict:
     """Parse an ARF XML file and return a summary dict.
 
     Returns:
@@ -40,7 +40,10 @@ def parse_arf(arf_path: Path) -> dict:
     root = tree.getroot()
 
     # Locate the TestResult element inside the ARF
-    test_result = _find_test_result(root)
+    results = _test_results(root)
+    if require_single and len(results) > 1:
+        raise ValueError("This file contains multiple assessments. Supply a single XCCDF TestResult or ARF report.")
+    test_result = next(iter(results), None)
     if test_result is None:
         raise ValueError(f"No xccdf:TestResult found in {arf_path}")
 
@@ -48,7 +51,12 @@ def parse_arf(arf_path: Path) -> dict:
     profile_el = test_result.find("xccdf:profile", _NS)
     score_el = test_result.find("xccdf:score", _NS)
 
-    rules = _parse_rule_results(test_result)
+    titles = {}
+    for rule in root.iter("{http://checklists.nist.gov/xccdf/1.2}Rule"):
+        title = rule.find("xccdf:title", _NS)
+        if title is not None:
+            titles[rule.get("id")] = " ".join("".join(title.itertext()).split())
+    rules = _parse_rule_results(test_result, titles)
     counts: dict[str, int] = {}
     for rule in rules:
         counts[rule["result"]] = counts.get(rule["result"], 0) + 1
@@ -64,17 +72,15 @@ def parse_arf(arf_path: Path) -> dict:
     }
 
 
-def _find_test_result(root: ET.Element) -> ET.Element | None:
-    # ARF wraps XCCDF inside asset-report-collection > reports > report > content
-    for content in root.iter("{http://scap.nist.gov/schema/asset-reporting-format/1.1}content"):
-        tr = content.find("xccdf:TestResult", _NS)
-        if tr is not None:
-            return tr
-    # Fallback: maybe the root is already XCCDF
-    return root.find("xccdf:TestResult", _NS)
+def _test_results(root: ET.Element) -> list[ET.Element]:
+    if root.tag == "{http://checklists.nist.gov/xccdf/1.2}TestResult":
+        return [root]
+    if root.tag == "{http://scap.nist.gov/schema/asset-reporting-format/1.1}asset-report-collection":
+        return root.findall("arf:reports/arf:report/arf:content//xccdf:TestResult", _NS)
+    return root.findall("xccdf:TestResult", _NS)
 
 
-def _parse_rule_results(test_result: ET.Element) -> list[dict]:
+def _parse_rule_results(test_result: ET.Element, titles: dict) -> list[dict]:
     rules = []
     for rr in test_result.findall("xccdf:rule-result", _NS):
         result_el = rr.find("xccdf:result", _NS)
@@ -83,7 +89,7 @@ def _parse_rule_results(test_result: ET.Element) -> list[dict]:
                 "id": rr.get("idref", ""),
                 "severity": rr.get("severity", "unknown"),
                 "result": result_el.text.strip() if result_el is not None and result_el.text else "unknown",
-                "title": "",  # Populated from benchmark definition if available
+                "title": titles.get(rr.get("idref"), ""),
             }
         )
     return rules

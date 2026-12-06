@@ -255,16 +255,17 @@ class TestXCCDFParserGaps:
         result = XCCDFParser.parse_report(xml, {})
         assert result["score"] is None
 
-    def test_notchecked_status_counts_as_pass(self):
-        """notchecked/notapplicable results increment passed counter."""
+    def test_notchecked_status_is_not_a_pass(self):
+        """A skipped rule still contributes to the total."""
         xml = _xccdf_xml(
             results=[
                 ("notchecked", "xccdf_rule_some_rule", "low"),
             ]
         )
         result = XCCDFParser.parse_report(xml, {})
-        assert result["passed"] == 1
+        assert result["passed"] == 0
         assert result["failed"] == 0
+        assert result["total_rules"] == 1
 
     def test_find_test_result_nested_in_arf(self):
         """_find_test_result finds TestResult nested inside an ARF wrapper."""
