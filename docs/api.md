@@ -118,7 +118,8 @@ Prefer Application Default Credentials or impersonation for GCP. Use `service_ac
 | `bakex serve` | Run the web app + API |
 | `bakex version` | Print the build version |
 | `bakex validate FILE...` | Validate blueprint YAML against the `HardeningBlueprint` schema. `--json` for machine-readable results. Alias: `proof`. |
-| `bakex build FILE\|NAME` | Build a hardened image from a blueprint file, or a bundled profile name. `--output-dir DIR`, `--json`. Alias: `bake`. |
+| `bakex scan` | Read an assessment XML, scan a local Linux system with OpenSCAP, or inspect the configured runtime identity of a Docker archive. See [scan modes and exit codes](#cli-exit-status-codes). |
+| `bakex build FILE\|NAME` | Build an OS image from a blueprint file or bundled profile, or export a Containerfile/Dockerfile through Buildx. `--output-dir DIR`, `--json`. Alias: `bake`. |
 | `bakex blueprints` | List the bundled blueprint names `build` accepts. `--json`. Alias: `pantry`. |
 
 ### Command aliases

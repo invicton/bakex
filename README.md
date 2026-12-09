@@ -66,6 +66,8 @@ HardeningBlueprint (YAML)  ──or──  5-Step Guided Wizard
 ```bash
 git clone https://github.com/invicton/bakex.git
 cd bakex
+python3 -m venv .venv
+. .venv/bin/activate
 python -m pip install .
 bakex scan --results examples/scans/sample-xccdf.xml
 ```
@@ -141,11 +143,11 @@ first-run walkthrough: [Getting Started](docs/getting-started.md).
 
 ### Build from a scan finding
 
-The scan report can guide an OS blueprint or a Containerfile. Build a Linux container archive with Docker Buildx:
+The scan report can guide an OS blueprint or a Containerfile. With a configured [Buildx worker](docs/build-images.md#build-a-container-image) and jq installed, build and rescan a Linux container archive:
 
 ```bash
-bakex build examples/images/nonroot-linux/Containerfile --output-dir ./artifacts --json
-bakex scan --archive ./artifacts/<artifact-id>.tar --strict
+bakex build examples/images/nonroot-linux/Containerfile --output-dir ./artifacts --json > build.json &&
+  bakex scan --archive "$(jq -er .artifact_id build.json)" --strict
 ```
 
 For hardened qcow2 or raw OS disks, see the [single-command build guide](docs/build-images.md). The desktop app and Kubernetes Job examples are documented there.

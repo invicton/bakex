@@ -23,12 +23,15 @@ cd bakex
 docker compose up -d
 ```
 
-Blueprints are scriptable without the UI — useful for agents:
+For the host CLI, run these commands from the checkout in an activated Python 3.11+ virtual environment. The sample assessment and schema validation work offline after installation.
 
 ```bash
-bakex validate blueprints/ubuntu/22.04/cis-l1-aws.yaml   # schema-check; exit 0/1; --json for structured output
-bakex build    blueprints/ubuntu/22.04/cis-l1-aws.yaml   # build the golden image (also accepts a bundled profile name)
+python -m pip install .
+bakex scan --results examples/scans/sample-xccdf.xml --json
+bakex validate blueprints/ubuntu/22.04/cis-l1-aws.yaml --json
 ```
+
+Use [scan modes and exit codes](docs/scan-first.md) when consuming findings. Use the [build guide](docs/build-images.md) for Buildx archives, KVM disks, Kubernetes Jobs, desktop builds, and the JSON receipt contract. Check the build exit code before passing its artifact_id path to a downstream tool.
 
 ## Blueprint Library (for agents)
 
