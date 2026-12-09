@@ -1,9 +1,8 @@
 # Getting Started
 
-From zero to a hardened golden image with compliance evidence. This is the
-canonical first-run guide; the fastest read is the five numbered steps below,
-and the deepest is the [worked example](#worked-example) that follows every
-pipeline stage of a real build.
+For a first run without cloud credentials, start with the [sample scan](scan-first.md). It reads a bundled assessment and produces a text report and JSON findings. To build a container archive or a local KVM disk from a recipe, follow the [image build guide](build-images.md). It covers the host CLI, container runner, Kubernetes Jobs, Linux desktop launcher, and JSON receipts for applications.
+
+The five steps below walk through a cloud image build with the web application.
 
 ## 1. Start BakeX
 
@@ -25,7 +24,7 @@ bakex serve --port 8000              # or: uvicorn bakex.main:app --port 8000
 # → http://localhost:8000
 ```
 
-Prefer the command line? Blueprints are scriptable end to end:
+For the blueprint CLI, install the current checkout into an activated Python 3.11+ virtual environment with `python -m pip install ".[aws]"`. Run these commands from that checkout. Validation runs locally. The AWS build requires configured credentials and creates cloud resources:
 
 ```bash
 bakex validate blueprints/ubuntu/22.04/cis-l1-aws.yaml   # schema-check (exit 0/1, --json available)
