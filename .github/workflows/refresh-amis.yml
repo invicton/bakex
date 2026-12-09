@@ -24,15 +24,16 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install boto3
-        run: pip install boto3
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
+      - name: Install locked AWS dependencies
+        run: uv sync --locked --extra aws --no-dev
 
       - name: Resolve latest AMIs and update catalog
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AMI_REFRESH_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AMI_REFRESH_AWS_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: us-east-1
-        run: python scripts/refresh_ami_catalog.py
+        run: .venv/bin/python scripts/refresh_ami_catalog.py
 
       - name: Check for changes
         id: diff

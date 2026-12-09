@@ -16,7 +16,7 @@
 [![Release](https://img.shields.io/github/v/release/invicton/bakex)](https://github.com/invicton/bakex/releases)
 
 <p align="center">
-  <img src="docs/assets/bakex-dashboard.svg" alt="BakeX dashboard preview" width="900">
+  <img src="docs/assets/scan-demo.gif" alt="BakeX sample scan and Ubuntu KVM export evidence" width="900">
 </p>
 
 ## Why BakeX
@@ -64,10 +64,13 @@ HardeningBlueprint (YAML)  ──or──  5-Step Guided Wizard
 **Start with a scan.** Read a sample assessment, scan a Linux test machine or check a container archive, then use a finding to guide your next image build. [Try a BakeX scan](docs/scan-first.md).
 
 ```bash
-pip install bakex
+git clone https://github.com/invicton/bakex.git
+cd bakex
+python -m pip install .
 bakex scan --results examples/scans/sample-xccdf.xml
-bakex scan --archive app.tar
 ```
+
+The examples below use files from the checkout. PyPI 0.6.0 predates the scan and Containerfile build commands. To check the runtime identity in your own Docker archive, run `bakex scan --archive app.tar`.
 
 Use `bakex scan --local "$DATASTREAM" --profile "$PROFILE_ID"` to assess a Linux system with OpenSCAP. Each run saves text and JSON reports under `data/scans/`. Add `--json` for machine-readable output or `--strict` to return exit code 1 when findings or incomplete checks remain. The container archive check covers the configured runtime UID and GID.
 
@@ -94,6 +97,8 @@ docker run -p 8000:8000 rrskris/bakex:latest
 ```
 
 ### PyPI
+
+The published 0.6.0 package supports the server command below. The blueprint CLI, scan, desktop launcher, and Containerfile builds require 0.7.0 or a current source installation.
 
 ```bash
 pip install "bakex[all-providers]"   # or pick extras: aws, gcp, azure, linode, digitalocean, proxmox
@@ -144,15 +149,6 @@ bakex scan --archive ./artifacts/<artifact-id>.tar --strict
 ```
 
 For hardened qcow2 or raw OS disks, see the [single-command build guide](docs/build-images.md). The desktop app and Kubernetes Job examples are documented there.
-
-### Build from a scan finding
-
-The scan report can guide an OS blueprint or a Containerfile. Build a Linux container archive with Docker Buildx:
-
-```bash
-bakex build examples/images/nonroot-linux/Containerfile --output-dir ./artifacts --json
-bakex scan --archive ./artifacts/<artifact-id>.tar --strict
-```
 
 ## Validate blueprints in CI
 
@@ -257,11 +253,11 @@ Cloud onboarding uses reviewable least-privilege templates
 
 ## Screenshots
 
-| Cloud onboarding | Compliance evidence |
+| Sample OpenSCAP assessment | Ubuntu 22.04 KVM build artifact |
 |---|---|
-| ![Cloud onboarding preview](docs/assets/cloud-onboarding.svg) | ![Compliance report preview](docs/assets/compliance-report.svg) |
+| ![Sample scan reporting one failed SSH rule](docs/assets/sample-scan.png) | ![Metadata and qemu-img inspection of the exported disk](docs/assets/kvm-export.png) |
 
-> Screenshots are sanitized previews with no customer credentials or account data.
+The disk shown here came from a report-only build. The separate enforced run blocked export with 108 failed rules.
 
 ## Documentation
 

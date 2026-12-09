@@ -10,24 +10,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
-## [0.6.0] — 2026-07-16
-
-### Changed
-
-- **Renamed the project from Stratum to BakeX.** The common word "Stratum"
-  collided with an existing project; the hardening tool is now **BakeX** — you
-  *bake* a declarative blueprint into a rigid, ready-to-deploy golden image
-  (the canonical DevOps metaphor for immutable images). Published under the
-  **Invicton** org (Latin *invictus*, "unconquered"). Done pre-launch. Concretely:
-  - PyPI distribution `stratumoss` → **`bakex`**; Python module
-    `import stratum` → `import bakex`.
-  - GitHub `StratumOSS/Stratum` → **`invicton/bakex`** (old URLs redirect);
-    images `ghcr.io/invicton/bakex` + `rrskris/bakex`.
-  - Environment prefix `STRATUM_*` → **`BAKEX_*`**; blueprint schema field
-    `stratum_version` → **`bakex_version`**.
-  - The old `stratumoss` PyPI package (v0.5.2) remains as a tombstone.
-
-## [Unreleased]
+## [0.7.0] — 2026-12-09
 
 ### Added
 
@@ -161,6 +144,23 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   configuration, architecture, and a docs index). Version badge is now the
   live PyPI badge; Quick Start covers Compose, the published Docker image,
   PyPI, and source. `docs/test_plan.md` moved to `docs/dev/`.
+
+## [0.6.0] — 2026-07-16
+
+### Changed
+
+- **Renamed the project from Stratum to BakeX.** The common word "Stratum"
+  collided with an existing project; the hardening tool is now **BakeX** — you
+  *bake* a declarative blueprint into a rigid, ready-to-deploy golden image
+  (the canonical DevOps metaphor for immutable images). Published under the
+  **Invicton** org (Latin *invictus*, "unconquered"). Done pre-launch. Concretely:
+  - PyPI distribution `stratumoss` → **`bakex`**; Python module
+    `import stratum` → `import bakex`.
+  - GitHub `StratumOSS/Stratum` → **`invicton/bakex`** (old URLs redirect);
+    images `ghcr.io/invicton/bakex` + `rrskris/bakex`.
+  - Environment prefix `STRATUM_*` → **`BAKEX_*`**; blueprint schema field
+    `stratum_version` → **`bakex_version`**.
+  - The old `stratumoss` PyPI package (v0.5.2) remains as a tombstone.
 
 ## [0.5.2] — 2026-07-11
 

@@ -178,7 +178,7 @@ def test_registry_url_default_points_at_bakex_blueprints():
     from bakex.config import Settings
 
     s = Settings(_env_file=None)
-    assert s.registry_url == "https://raw.githubusercontent.com/bakex/BakeX/main/blueprints"
+    assert s.registry_url == "https://raw.githubusercontent.com/invicton/bakex/main/blueprints"
 
 
 # ---------------------------------------------------------------------------

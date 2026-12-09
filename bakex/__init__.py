@@ -2,4 +2,4 @@
 # Copyright 2026 Vamshi Krishna Santhapuri
 """BakeX — open-core multi-cloud DevSecOps platform."""
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
