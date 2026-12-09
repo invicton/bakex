@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     bakex_agent_require_confirmation: bool = True
     debug: bool = False
     strict_plugins: bool = True
-    registry_url: str = "https://raw.githubusercontent.com/bakex/BakeX/main/blueprints"
+    registry_url: str = "https://raw.githubusercontent.com/invicton/bakex/main/blueprints"
 
     # Blueprint Registry — S3 private/enterprise store
     blueprint_store_s3_bucket: str = ""

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "bakex"
-version = "0.6.0"
+version = "0.7.0"
 description = "Multi-cloud DevSecOps platform for declarative OS hardening"
 readme = "README.md"
 license = { text = "Apache-2.0" }
