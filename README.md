@@ -78,6 +78,8 @@ The clone supplies the example XML, blueprints, and Containerfile. With your own
 
 Use `bakex scan --local "$DATASTREAM" --profile "$PROFILE_ID"` to assess a Linux system with OpenSCAP. Each run saves text and JSON reports under `data/scans/`. Add `--json` for machine-readable output or `--strict` to return exit code 1 when findings or incomplete checks remain. The container archive check covers the configured runtime UID and GID.
 
+In the development checkout, `bakex scan local` assesses a running Linux guest and saves a hostname-timestamp PDF. See [guest prerequisites and options](docs/scan-first.md#local-guest-pdf-source-checkout).
+
 ### Docker Compose (recommended — everything preinstalled)
 
 ```bash
