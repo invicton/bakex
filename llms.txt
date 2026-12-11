@@ -46,6 +46,8 @@ profile. To generate one, follow the published JSON Schema and validate before b
 - Aliases resolve to the same commands: `bake`=`build`, `proof`=`validate`, `pantry`=`blueprints`.
   Prefer the canonical names in generated code; accept either when reading user input.
 
+On the development branch, `bakex scan local --non-interactive --json` assesses the current Linux guest and returns the PDF path in `pdf`. For v0.7.0, use the explicit datastream form in the [scan guide](docs/scan-first.md).
+
 ## Key files
 
 - [README](README.md) — Main landing page and setup guide.

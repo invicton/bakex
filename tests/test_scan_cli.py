@@ -103,3 +103,90 @@ def test_live_scan_keeps_native_evidence_and_passes_findings(tmp_path, capsys, m
 def test_invalid_profile_usage(tmp_path, capsys, args):
     code, report = invoke(tmp_path, capsys, *args)
     assert code == 2 and "together" in report["error"]
+
+
+@pytest.mark.parametrize("custom", [True, False])
+def test_local_guest_pdf(tmp_path, monkeypatch, capsys, custom):
+    import shutil
+    import subprocess
+
+    from bakex.core import local_assessment
+
+    monkeypatch.setattr(
+        local_assessment.platform, "freedesktop_os_release", lambda: {"ID": "ubuntu", "VERSION_ID": "22.04"}
+    )
+    monkeypatch.setattr(local_assessment, "UBUNTU_CONTENT", SAMPLE)
+    monkeypatch.setattr(local_assessment.shutil, "which", lambda _: "/usr/bin/oscap")
+
+    def evaluate(content, profile, staging, *, sudo):
+        assert content == SAMPLE and profile == local_assessment.UBUNTU_PROFILE and not sudo
+        return Path(shutil.copyfile(SAMPLE, staging / "results-arf.xml"))
+
+    monkeypatch.setattr("bakex.core.scan.scan_local_datastream", evaluate)
+    output = tmp_path / "audit.pdf"
+    options = ["--output", str(output)] if custom else ["--output-dir", str(tmp_path)]
+    args = ["scan", "local", "--json", "--strict", "--label", "prod/web", "--privilege", "never", *options]
+    assert main(args) == 1
+    report = json.loads(capsys.readouterr().out)
+    pdf = Path(report["pdf"])
+    assert pdf.read_bytes().startswith(b"%PDF-")
+    assert (Path(report["report_dir"]) / pdf.with_suffix(".xml").name).is_file()
+    if custom:
+        assert pdf == output
+        original = pdf.read_bytes()
+        assert main(args) == 2 and pdf.read_bytes() == original
+    else:
+        assert pdf.name.startswith("prod-web-")
+    if Path("/usr/bin/pdftotext").exists():
+        text = subprocess.check_output(["/usr/bin/pdftotext", str(pdf), "-"], text=True)
+        assert "fail=1" in text and "Disable empty passwords" in text
+
+
+def test_local_guest_prompt_free_privilege(monkeypatch):
+    from argparse import Namespace
+
+    from bakex.core import local_assessment
+
+    monkeypatch.setattr(local_assessment.os, "geteuid", lambda: 1000)
+    args = Namespace(privilege=None, json=False, non_interactive=True)
+    assert not local_assessment.elevate_probe(args)
+    args.privilege = "require"
+    calls = []
+    from subprocess import CompletedProcess
+
+    def denied(argv, **kwargs):
+        calls.append(argv)
+        return CompletedProcess(argv, 1)
+
+    monkeypatch.setattr(local_assessment.subprocess, "run", denied)
+    with pytest.raises(ValueError, match="sudo authorization unavailable"):
+        local_assessment.elevate_probe(args)
+    assert calls == [["sudo", "-n", "-v"]]
+
+
+@pytest.mark.parametrize("answer", ["e", "c", "q"])
+def test_local_privilege_prompt(monkeypatch, answer):
+    from argparse import Namespace
+    from subprocess import CompletedProcess
+
+    from bakex.core import local_assessment as local
+
+    stdin = io.StringIO(answer + "\n")
+    monkeypatch.setattr(stdin, "isatty", lambda: True)
+    monkeypatch.setattr(local.sys, "stdin", stdin)
+    monkeypatch.setattr(local.sys.stderr, "isatty", lambda: True)
+    monkeypatch.setattr(local.os, "geteuid", lambda: 1000)
+    calls = []
+
+    def authenticate(argv, **kwargs):
+        calls.append(argv)
+        return CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(local.subprocess, "run", authenticate)
+    args = Namespace(privilege=None, json=False, non_interactive=False)
+    if answer == "q":
+        with pytest.raises(ValueError, match="cancelled"):
+            local.elevate_probe(args)
+    else:
+        assert local.elevate_probe(args) == (answer == "e")
+    assert calls == ([["sudo", "-v"]] if answer == "e" else [])

@@ -136,6 +136,8 @@ CLI answers to that vocabulary as well as the plain verbs:
 Nothing is renamed — the canonical names are what the docs use and what generated code
 should emit. An alias is exactly equivalent: same arguments, same output, same exit code.
 
+Development checkout: `bakex scan local` writes a PDF and the usual evidence. JSON output adds `pdf`, `label`, `os`, and `privileges`. See the [local guest options](scan-first.md#local-guest-pdf-source-checkout).
+
 ## CLI Exit Status Codes
 
 `bakex scan` supports `--local DATASTREAM --profile ID`, `--archive IMAGE.tar`, or `--results REPORT.xml`. Use `--output-dir DIR` for per-run evidence and `--json` for machine output. See the [scan walkthrough](scan-first.md).

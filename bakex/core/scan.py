@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 import tarfile
 import tempfile
@@ -77,9 +78,21 @@ def _text(report: dict) -> str:
 
 def scan_command(args: argparse.Namespace) -> int:
     try:
+        guest = args.target == "local"
+        if guest:
+            from bakex.core.local_assessment import elevate_probe, render_pdf, resolve_guest
+
+            if args.output and (args.output_dir or args.output.suffix.lower() != ".pdf"):
+                raise ValueError("--output requires a .pdf filename and cannot be combined with --output-dir")
+            if args.output and os.path.lexists(args.output):
+                raise ValueError(f"Output already exists: {args.output}")
+            args.local, args.profile, label, stem, os_name = resolve_guest(args)
+            elevated = elevate_probe(args)
+        elif any((args.datastream, args.output, args.label, args.privilege, args.non_interactive, args.pdf)):
+            raise ValueError("Local guest options require the positional target local")
         if bool(args.local) != bool(args.profile):
             raise ValueError("--local and --profile must be used together")
-        parent = args.output_dir.resolve()
+        parent = (args.output.parent if args.output else args.output_dir or Path("data/scans")).resolve()
         parent.mkdir(parents=True, exist_ok=True)
         destination = parent / str(uuid.uuid4())
         with tempfile.TemporaryDirectory(prefix=".scan-", dir=parent) as tmp:
@@ -87,7 +100,11 @@ def scan_command(args: argparse.Namespace) -> int:
             if args.archive:
                 report = _archive_report(args.archive)
             else:
-                xml = scan_local_datastream(args.local, args.profile, staging) if args.local else args.results
+                xml = (
+                    scan_local_datastream(args.local, args.profile, staging, sudo=guest and elevated)
+                    if args.local
+                    else args.results
+                )
                 report = _os_report(xml)
             counts = report["counts"]
             incomplete = not (counts.get("pass") or counts.get("fail") or counts.get("fixed")) or bool(
@@ -97,11 +114,30 @@ def scan_command(args: argparse.Namespace) -> int:
             report["incomplete"] = incomplete
             report["source"] = str((args.archive or args.results or args.local).resolve())
             report["report_dir"] = str(destination)
+            base = "report"
+            if guest:
+                base = args.output.stem if args.output else stem
+                pdf = args.output.absolute() if args.output else destination / f"{base}.pdf"
+                report.update(
+                    label=label,
+                    os=os_name,
+                    pdf=str(pdf),
+                    privileges="root" if elevated or os.geteuid() == 0 else "unprivileged",
+                )
+                staged_pdf = staging / f"{base}.pdf"
+                staged_pdf.touch(mode=0o600, exist_ok=False)
+                render_pdf(report, staged_pdf)
+                (staging / "results-arf.xml").rename(staging / f"{base}.xml")
             machine = json.dumps(report, indent=2)
             human = _text(report)
-            (staging / "report.json").write_text(machine + "\n", encoding="utf-8")
-            (staging / "report.txt").write_text(human + "\n", encoding="utf-8")
+            (staging / f"{base}.json").write_text(machine + "\n", encoding="utf-8")
+            (staging / f"{base}.txt").write_text(human + "\n", encoding="utf-8")
+            if guest:
+                human += f"\nPDF: {pdf}"
             staging.rename(destination)
+            if guest and args.output:
+                # Exclusive publication even if another scan chose the same filename.
+                os.link(destination / f"{base}.pdf", pdf)
     except (OSError, ValueError, ET.ParseError, tarfile.TarError, ScanError) as exc:
         if args.json:
             print(json.dumps({"outcome": "error", "error": str(exc)}))
