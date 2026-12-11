@@ -20,7 +20,7 @@ bakex scan local --output audit.pdf --label staging-web
 bakex scan local --non-interactive --strict --json
 ```
 
-Each scan writes a PDF, text, JSON and native XML under a private run directory. The PDF defaults to hostname-UTCtimestamp.pdf. With `--output FILE.pdf` the PDF is also available at that exact path; existing files are protected. Interactive users can elevate the OpenSCAP probe with sudo, continue with reduced access, or quit. Machine mode never prompts. Use `--privilege never` to skip elevation or `--privilege require` to require root access. Inspect incomplete rule counts alongside failures. For existing installations the explicit datastream workflow below remains available.
+Each scan writes a PDF, text, JSON and native XML under a private run directory. Each PDF page carries the BakeX header, page number, and links to GitHub and PyPI. Rule outcomes use both text and color so printed copies remain readable. The PDF defaults to hostname-UTCtimestamp.pdf. With `--output FILE.pdf` the PDF is also available at that exact path; existing files are protected. Interactive users can elevate the OpenSCAP probe with sudo, continue with reduced access, or quit. Machine mode never prompts. Use `--privilege never` to skip elevation or `--privilege require` to require root access. Inspect incomplete rule counts alongside failures. For existing installations the explicit datastream workflow below remains available.
 
 Install the OpenSCAP CLI and obtain a trusted SCAP datastream for that distribution and OS release. Run `oscap info "$DATASTREAM"` to see the profile IDs the file contains. For example, set DATASTREAM to the path of ssg-ubuntu2204-ds.xml on an Ubuntu 22.04 test machine, then run:
 

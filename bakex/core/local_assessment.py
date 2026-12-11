@@ -11,6 +11,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate
 
@@ -64,20 +66,75 @@ def elevate_probe(args):
     return True
 
 
+def _page_frame(canvas, document):
+    width, height = document.pagesize
+    left, right = document.leftMargin, width - document.rightMargin
+    canvas.saveState()
+    canvas.setFillColor(colors.HexColor("#173645"))
+    canvas.rect(0, height - 44, width, 44, fill=1, stroke=0)
+    canvas.setFillColor(colors.white)
+    canvas.setFont("Helvetica-Bold", 17)
+    canvas.drawString(left, height - 28, "BakeX")
+    canvas.setFont("Helvetica", 10)
+    canvas.drawRightString(right, height - 27, "Linux guest assessment")
+    canvas.setStrokeColor(colors.HexColor("#A8BFC4"))
+    canvas.line(left, 43, right, 43)
+    x = left
+    canvas.setFont("Helvetica", 9)
+    canvas.setFillColor(colors.HexColor("#165867"))
+    for label, url in (
+        ("GitHub: invicton/bakex", "https://github.com/invicton/bakex"),
+        ("PyPI: bakex", "https://pypi.org/project/bakex/"),
+    ):
+        canvas.drawString(x, 27, label)
+        end = x + canvas.stringWidth(label, "Helvetica", 9)
+        canvas.linkURL(url, (x, 24, end, 37), relative=0, thickness=0)
+        x = end + 18
+    canvas.drawRightString(right, 27, f"Page {document.page}")
+    canvas.restoreState()
+
+
 def render_pdf(report, path):
     styles = getSampleStyleSheet()
-    story = [Paragraph("BakeX local guest assessment", styles["Title"])]
-    for line in [
-        report["label"],
-        report["os"],
-        report["profile_id"],
-        report["source"],
-        f"Outcome: {report['outcome']} | Incomplete: {report['incomplete']}",
-        f"Probe privileges: {report['privileges']}",
-        "Rule results: " + ", ".join(f"{k}={v}" for k, v in sorted(report["counts"].items())),
+    story = [Paragraph("Assessment summary", styles["Heading1"])]
+    for name, value in [
+        ("Target", report["label"]),
+        ("Operating system", report["os"]),
+        ("Profile", report["profile_id"]),
+        ("Content", report["source"]),
+        ("Outcome", report["outcome"]),
+        ("Incomplete coverage", "yes" if report["incomplete"] else "no"),
+        ("Probe privileges", report["privileges"]),
+        ("Rule results", ", ".join(f"{k}={v}" for k, v in sorted(report["counts"].items()))),
     ]:
-        story.append(Paragraph(escape(str(line)), styles["Normal"]))
+        story.append(Paragraph(f"<b>{name}</b> &nbsp; {escape(str(value))}", styles["Normal"]))
+    story.append(Paragraph("Rule results", styles["Heading2"]))
+    palette = {
+        "fail": "#A32A29",
+        "error": "#864C00",
+        "unknown": "#864C00",
+        "notchecked": "#864C00",
+        "pass": "#176446",
+        "fixed": "#176446",
+    }
     for rule in report["rules"]:
-        line = f"{rule['result']} [{rule['severity']}] {rule['id']}  {rule['title']}"
-        story.append(Paragraph(escape(line), styles["BodyText"]))
-    SimpleDocTemplate(str(path), title="BakeX local guest assessment").build(story)
+        result = rule["result"]
+        color = palette.get(result, "#455762")
+        text = (
+            f'<font color="{color}"><b>{escape(result.upper())}</b></font> &nbsp; '
+            f"{escape(rule['severity'])} &nbsp; {escape(rule['title'] or rule['id'])}"
+        )
+        if rule["title"]:
+            text += f'<br/><font size="8" color="#455762">{escape(rule["id"])}</font>'
+        story.append(Paragraph(text, styles["BodyText"]))
+    document = SimpleDocTemplate(
+        str(path),
+        pagesize=A4,
+        leftMargin=48,
+        rightMargin=48,
+        topMargin=57,
+        bottomMargin=54,
+        title="BakeX local guest assessment",
+        author="BakeX",
+    )
+    document.build(story, onFirstPage=_page_frame, onLaterPages=_page_frame)
