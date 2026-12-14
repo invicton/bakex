@@ -10,6 +10,11 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.8.0] — 2026-12-14
+
+- Run `bakex scan local` inside a Linux guest to generate a private PDF, text, JSON and native OpenSCAP evidence. Ubuntu 22.04 supports automatic profile selection when matching SCAP content is installed.
+- Select probe privileges, customize the report filename, and inspect coverage, generation time and renderer version.
+
 ## [0.7.0] — 2026-12-09
 
 ### Added

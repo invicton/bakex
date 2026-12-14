@@ -10,7 +10,40 @@ Look for one passing rule and one high-severity failure about SSH empty password
 
 ## Assess a Linux system
 
-### Local guest PDF (source checkout)
+### Local guest PDF
+
+On a fresh Ubuntu 22.04 x86-64 VM, run these steps **inside the guest**. The stock Python is 3.10; BakeX requires 3.11 or newer. The bootstrap environment installs uv, which supplies a separate Python 3.11 environment. No BakeX checkout or cloud credentials are required.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y libopenscap8 python3-venv curl unzip
+python3 -m venv "$HOME/bakex-bootstrap"
+"$HOME/bakex-bootstrap/bin/pip" install uv
+"$HOME/bakex-bootstrap/bin/uv" venv --python 3.11 "$HOME/bakex-env"
+"$HOME/bakex-bootstrap/bin/uv" pip install --python "$HOME/bakex-env/bin/python" 'bakex==0.8.0'
+. "$HOME/bakex-env/bin/activate"
+bakex version
+```
+
+Install matching benchmark content once. This downloads the ComplianceAsCode 0.1.81 archive, checks its upstream SHA-512, and extracts just the Ubuntu 22.04 datastream. If your guest already has this content, start with the profile check below.
+
+```bash
+(
+  set -eu
+  work=$(mktemp -d)
+  trap 'rm -rf -- "$work"' EXIT
+  cd "$work"
+  archive=scap-security-guide-0.1.81.zip
+  base=https://github.com/ComplianceAsCode/content/releases/download/v0.1.81
+  curl -fLsSO "$base/$archive"
+  curl -fLsSO "$base/$archive.sha512"
+  sha512sum -c "$archive.sha512"
+  member=scap-security-guide-0.1.81/ssg-ubuntu2204-ds.xml
+  unzip -q "$archive" "$member"
+  sudo install -D -m 0644 "$member" /usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml
+)
+oscap info /usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml | grep cis_level1_server
+```
 
 Run `bakex scan local` inside the Linux guest you want to assess. On Ubuntu 22.04 the default uses the CIS Level 1 Server profile and expects `oscap` plus matching content at `/usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml`. Supply `--datastream FILE --profile ID` for another compatible guest/content pair. The command scans the environment where it runs.
 
