@@ -16,6 +16,8 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate
 
+from bakex import __version__
+
 UBUNTU_CONTENT = Path("/usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml")
 UBUNTU_PROFILE = "xccdf_org.ssgproject.content_profile_cis_level1_server"
 
@@ -95,9 +97,16 @@ def _page_frame(canvas, document):
 
 
 def render_pdf(report, path):
+    metadata = {
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "bakex_version": __version__,
+    }
     styles = getSampleStyleSheet()
     story = [Paragraph("Assessment summary", styles["Heading1"])]
     for name, value in [
+        ("Report generated (UTC)", metadata["generated_at"]),
+        ("Rendered by", f"BakeX {metadata['bakex_version']}"),
+        ("Scan completed", report.get("end_time") or "Unavailable in scan evidence"),
         ("Target", report["label"]),
         ("Operating system", report["os"]),
         ("Profile", report["profile_id"]),
@@ -136,5 +145,7 @@ def render_pdf(report, path):
         bottomMargin=54,
         title="BakeX local guest assessment",
         author="BakeX",
+        creator=f"BakeX {__version__}",
     )
     document.build(story, onFirstPage=_page_frame, onLaterPages=_page_frame)
+    return metadata

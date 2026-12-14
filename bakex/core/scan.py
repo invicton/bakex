@@ -126,7 +126,7 @@ def scan_command(args: argparse.Namespace) -> int:
                 )
                 staged_pdf = staging / f"{base}.pdf"
                 staged_pdf.touch(mode=0o600, exist_ok=False)
-                render_pdf(report, staged_pdf)
+                report["report_metadata"] = render_pdf(report, staged_pdf)
                 (staging / "results-arf.xml").rename(staging / f"{base}.xml")
             machine = json.dumps(report, indent=2)
             human = _text(report)

@@ -128,6 +128,13 @@ def test_local_guest_pdf(tmp_path, monkeypatch, capsys, custom):
     args = ["scan", "local", "--json", "--strict", "--label", "prod/web", "--privilege", "never", *options]
     assert main(args) == 1
     report = json.loads(capsys.readouterr().out)
+    from datetime import datetime, timedelta
+
+    from bakex import __version__
+
+    metadata = report["report_metadata"]
+    assert metadata["bakex_version"] == __version__
+    assert datetime.fromisoformat(metadata["generated_at"]).utcoffset() == timedelta(0)
     pdf = Path(report["pdf"])
     assert pdf.read_bytes().startswith(b"%PDF-")
     assert (Path(report["report_dir"]) / pdf.with_suffix(".xml").name).is_file()
@@ -139,6 +146,7 @@ def test_local_guest_pdf(tmp_path, monkeypatch, capsys, custom):
         assert pdf.name.startswith("prod-web-")
     if Path("/usr/bin/pdftotext").exists():
         text = subprocess.check_output(["/usr/bin/pdftotext", str(pdf), "-"], text=True)
+        assert metadata["generated_at"] in text and f"BakeX {__version__}" in text
         assert "fail=1" in text and "Disable empty passwords" in text
 
 
