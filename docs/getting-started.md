@@ -15,7 +15,7 @@ docker compose up
 # → http://localhost:8001
 
 # Published image
-docker run -p 8000:8000 ghcr.io/invicton/bakex:0.7.0
+docker run -p 8000:8000 ghcr.io/invicton/bakex:0.8.0
 # → http://localhost:8000
 
 # PyPI (host must provide Ansible + OpenSCAP for real builds)

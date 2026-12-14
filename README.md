@@ -66,17 +66,19 @@ HardeningBlueprint (YAML)  ──or──  5-Step Guided Wizard
 **Start with a scan.** Read a sample assessment, scan a Linux test machine or check a container archive, then use a finding to guide your next image build. [Try a BakeX scan](docs/scan-first.md).
 
 ```bash
-git clone --branch v0.7.0 --depth 1 https://github.com/invicton/bakex.git
+git clone --branch v0.8.0 --depth 1 https://github.com/invicton/bakex.git
 cd bakex
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install "bakex==0.7.0"
+python -m pip install "bakex==0.8.0"
 bakex scan --results examples/scans/sample-xccdf.xml
 ```
 
 The clone supplies the example XML, blueprints, and Containerfile. With your own input files, only the installed CLI is needed for the archive and XML scans. To check the runtime identity in your own Docker archive, run `bakex scan --archive app.tar`.
 
 Use `bakex scan --local "$DATASTREAM" --profile "$PROFILE_ID"` to assess a Linux system with OpenSCAP. Each run saves text and JSON reports under `data/scans/`. Add `--json` for machine-readable output or `--strict` to return exit code 1 when findings or incomplete checks remain. The container archive check covers the configured runtime UID and GID.
+
+In BakeX 0.8.0, `bakex scan local` assesses a running Linux guest and saves a hostname-timestamp PDF. See [guest prerequisites and options](docs/scan-first.md#local-guest-pdf).
 
 ### Docker Compose (recommended — everything preinstalled)
 
@@ -97,12 +99,12 @@ persistent `./data`, `./profiles`, and `./plugins/providers` automatically.
 ### Published image
 
 ```bash
-docker run -p 8000:8000 ghcr.io/invicton/bakex:0.7.0
+docker run -p 8000:8000 ghcr.io/invicton/bakex:0.8.0
 ```
 
 ### PyPI
 
-BakeX 0.7.0 includes the scan and build CLI and the Linux desktop launcher. Choose the extras for the providers you use.
+BakeX 0.8.0 includes the scan and build CLI and the Linux desktop launcher. Choose the extras for the providers you use.
 
 ```bash
 pip install "bakex[all-providers]"   # or pick extras: aws, gcp, azure, linode, digitalocean, proxmox
@@ -161,9 +163,9 @@ calls — so it belongs on every pull request that touches a blueprint:
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: invicton/bakex@v0.7.0
+- uses: invicton/bakex@v0.8.0
   with:
-    version: "==0.7.0"
+    version: "==0.8.0"
     blueprints: "blueprints/**/*.yaml"
 ```
 
@@ -173,14 +175,14 @@ rather than only in the log. Outputs — `valid`, `total`, `passed`, `failed`, a
 
 ```yaml
 - id: bakex
-  uses: invicton/bakex@v0.7.0
+  uses: invicton/bakex@v0.8.0
 - run: echo "${{ steps.bakex.outputs.passed }}/${{ steps.bakex.outputs.total }} valid"
 ```
 
 | Input | Default | Purpose |
 |---|---|---|
 | `blueprints` | `blueprints/**/*.yaml` | Paths or globs to check |
-| `version` | latest | Pip specifier suffix, e.g. `==0.7.0` — pin for reproducible CI |
+| `version` | latest | Pip specifier suffix, e.g. `==0.8.0` — pin for reproducible CI |
 | `python-version` | `3.12` | Runner Python (BakeX needs 3.11+) |
 | `working-directory` | `.` | Directory to resolve `blueprints` against |
 | `fail-on-invalid` | `true` | Set `false` to report without failing while adopting BakeX |

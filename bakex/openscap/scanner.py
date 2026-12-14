@@ -61,7 +61,7 @@ def run_scan(
     return arf_path
 
 
-def scan_local_datastream(datastream: Path, profile_id: str, output_dir: Path) -> Path:
+def scan_local_datastream(datastream: Path, profile_id: str, output_dir: Path, *, sudo: bool = False) -> Path:
     """Evaluate a named profile on this machine and retain the native evidence."""
     arf_path = output_dir / "results-arf.xml"
     cmd = [
@@ -76,6 +76,11 @@ def scan_local_datastream(datastream: Path, profile_id: str, output_dir: Path) -
         str(output_dir / "report.html"),
         str(datastream.resolve(strict=True)),
     ]
+    if sudo:
+        # Create evidence as the caller before the elevated probe opens its outputs.
+        arf_path.touch(mode=0o600, exist_ok=False)
+        (output_dir / "report.html").touch(mode=0o600, exist_ok=False)
+        cmd = ["sudo", "-n", "--", *cmd]
     _evaluate(cmd, "localhost")
     return arf_path
 
