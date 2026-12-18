@@ -38,9 +38,12 @@ def resolve_guest(args):
     if not shutil.which("oscap"):
         raise ValueError("Install the OpenSCAP scanner (oscap) inside the guest")
     label = args.label or socket.gethostname()
+    return content, profile, label, report_stem(label), release.get("PRETTY_NAME", release["ID"])
+
+
+def report_stem(label):
     safe = re.sub(r"[^a-zA-Z0-9._-]+", "-", label).strip(".-")[:100] or "guest"
-    stem = f"{safe}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
-    return content, profile, label, stem, release.get("PRETTY_NAME", release["ID"])
+    return f"{safe}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
 
 
 def elevate_probe(args):
@@ -78,7 +81,7 @@ def _page_frame(canvas, document):
     canvas.setFont("Helvetica-Bold", 17)
     canvas.drawString(left, height - 28, "BakeX")
     canvas.setFont("Helvetica", 10)
-    canvas.drawRightString(right, height - 27, "Linux guest assessment")
+    canvas.drawRightString(right, height - 27, document.title.removeprefix("BakeX "))
     canvas.setStrokeColor(colors.HexColor("#A8BFC4"))
     canvas.line(left, 43, right, 43)
     x = left
@@ -103,19 +106,39 @@ def render_pdf(report, path):
     }
     styles = getSampleStyleSheet()
     story = [Paragraph("Assessment summary", styles["Heading1"])]
-    for name, value in [
+    fields = [
         ("Report generated (UTC)", metadata["generated_at"]),
         ("Rendered by", f"BakeX {metadata['bakex_version']}"),
-        ("Scan completed", report.get("end_time") or "Unavailable in scan evidence"),
         ("Target", report["label"]),
-        ("Operating system", report["os"]),
-        ("Profile", report["profile_id"]),
-        ("Content", report["source"]),
-        ("Outcome", report["outcome"]),
-        ("Incomplete coverage", "yes" if report["incomplete"] else "no"),
-        ("Probe privileges", report["privileges"]),
-        ("Rule results", ", ".join(f"{k}={v}" for k, v in sorted(report["counts"].items()))),
-    ]:
+    ]
+    offline = report["scope"] == "offline-linux-template"
+    if offline:
+        fields.extend(
+            [
+                ("Scope", "Offline template hygiene (read-only)"),
+                ("Image format", report["format"]),
+                ("SSH key filenames", ", ".join(report["key_filenames"]) or "None detected"),
+                ("Populated identity files", ", ".join(report["populated_identity_paths"]) or "None detected"),
+            ]
+        )
+    else:
+        fields.extend(
+            [
+                ("Scan completed", report.get("end_time") or "Unavailable in scan evidence"),
+                ("Operating system", report["os"]),
+                ("Profile", report["profile_id"]),
+                ("Content", report["source"]),
+                ("Probe privileges", report["privileges"]),
+            ]
+        )
+    fields.extend(
+        [
+            ("Outcome", report["outcome"]),
+            ("Incomplete coverage", "yes" if report["incomplete"] else "no"),
+            ("Rule results", ", ".join(f"{k}={v}" for k, v in sorted(report["counts"].items()))),
+        ]
+    )
+    for name, value in fields:
         story.append(Paragraph(f"<b>{name}</b> &nbsp; {escape(str(value))}", styles["Normal"]))
     story.append(Paragraph("Rule results", styles["Heading2"]))
     palette = {
@@ -135,6 +158,8 @@ def render_pdf(report, path):
         )
         if rule["title"]:
             text += f'<br/><font size="8" color="#455762">{escape(rule["id"])}</font>'
+        if result == "fail" and rule.get("remediation"):
+            text += "<br/>" + escape(rule["remediation"])
         story.append(Paragraph(text, styles["BodyText"]))
     document = SimpleDocTemplate(
         str(path),
@@ -143,7 +168,7 @@ def render_pdf(report, path):
         rightMargin=48,
         topMargin=57,
         bottomMargin=54,
-        title="BakeX local guest assessment",
+        title="BakeX Offline template assessment" if offline else "BakeX Linux guest assessment",
         author="BakeX",
         creator=f"BakeX {__version__}",
     )

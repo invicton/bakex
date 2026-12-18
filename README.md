@@ -21,7 +21,7 @@
 
 The demo reads a sample assessment with one failed SSH rule, then inspects a report-only Ubuntu KVM export. [Reproduce the scan](docs/scan-first.md) or [build a disk](docs/build-images.md).
 
-The [offline template preview](docs/scan-first.md#offline-linux-template-preview-source-branch) checks SSH host key filenames in RAW and QCOW2 disks from source.
+The [offline template preview](docs/scan-first.md#offline-linux-template-preview-source-branch) checks SSH host key filenames, machine identity and saved random seeds in RAW and QCOW2 images. Run from source to generate PDF, JSON and text reports.
 
 Tried the sample yourself or with an AI assistant? [Share a first-run result](https://github.com/invicton/bakex/issues/new?template=first_run.yml), including successful runs.
 
