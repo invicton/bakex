@@ -94,3 +94,7 @@ A complete end-to-end walkthrough — CIS Level 2 Amazon Linux 2023 AMI on AWS,
 with real screenshots of every wizard step, all three build paths, each
 pipeline stage's log output, and the final compliance report — lives in
 [ux-flow-cis-l2-amazon-linux-2023.md](ux-flow-cis-l2-amazon-linux-2023.md).
+
+## Offline template preview
+
+For standalone RAW or QCOW2 Linux templates, see the [read-only SSH host key check](scan-first.md#offline-linux-template-preview-source-branch).

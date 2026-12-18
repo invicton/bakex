@@ -90,6 +90,8 @@ def _build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--non-interactive", action="store_true", help="Disable prompts")
     target.add_argument("--local", type=Path, metavar="DATASTREAM", help="Run OpenSCAP on this machine")
     target.add_argument("--results", type=Path, metavar="XML", help="Read one saved ARF or XCCDF assessment")
+    target.add_argument("--image", type=Path, help="Inspect a standalone Linux template read-only")
+    scan.add_argument("--format", choices=["raw", "qcow2"], help="Required disk format for --image")
     target.add_argument("--archive", type=Path, metavar="TAR", help="Check the final user in a Docker image archive")
     scan.add_argument("--profile", help="XCCDF profile ID for --local")
     scan.add_argument("--output-dir", type=Path, default=None, help="Parent for per-run reports (default data/scans)")

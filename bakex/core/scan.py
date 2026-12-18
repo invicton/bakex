@@ -78,6 +78,8 @@ def _text(report: dict) -> str:
 
 def scan_command(args: argparse.Namespace) -> int:
     try:
+        if bool(args.image) != bool(args.format):
+            raise ValueError("--image and --format must be used together")
         guest = args.target == "local"
         if guest:
             from bakex.core.local_assessment import elevate_probe, render_pdf, resolve_guest
@@ -97,7 +99,11 @@ def scan_command(args: argparse.Namespace) -> int:
         destination = parent / str(uuid.uuid4())
         with tempfile.TemporaryDirectory(prefix=".scan-", dir=parent) as tmp:
             staging = Path(tmp)
-            if args.archive:
+            if args.image:
+                from bakex.core.offline_image import inspect_template
+
+                report = inspect_template(args.image, args.format)
+            elif args.archive:
                 report = _archive_report(args.archive)
             else:
                 xml = (
@@ -112,7 +118,7 @@ def scan_command(args: argparse.Namespace) -> int:
             )
             report["outcome"] = "findings" if counts.get("fail") else "incomplete" if incomplete else "pass"
             report["incomplete"] = incomplete
-            report["source"] = str((args.archive or args.results or args.local).resolve())
+            report["source"] = str((args.image or args.archive or args.results or args.local).resolve())
             report["report_dir"] = str(destination)
             base = "report"
             if guest:

@@ -96,3 +96,14 @@ The scan reports the configured UID and GID. For an OS build, use `bakex scan --
 For a first trial, share the BakeX revision, target OS or image type, profile ID, result counts and one unexpected rule ID. Full OpenSCAP evidence may contain host-specific information. Keep it local unless you have reviewed it for sharing.
 
 For automation, add `--json` to print the complete machine-readable report. By default a completed assessment returns 0 even with findings. Add `--strict` to return 1 for findings or incomplete evidence. An invalid input, missing scanner, or failed assessment returns 2. See the [CLI exit codes](api.md#cli-exit-status-codes).
+
+## Offline Linux template preview (source branch)
+
+Install guestfish and qemu-img on Linux. Use a trusted, powered-off standalone disk with one detectable Linux root. Choose its actual disk format explicitly.
+
+```sh
+bakex scan --image template.qcow2 --format qcow2 --json --strict
+bakex scan --image template.raw --format raw --json --strict
+```
+
+BakeX opens the image read-only and lists conventional SSH private host key filenames in /etc/ssh. A filename warrants review even if its contents are empty. Public keys alone pass. A missing or unreadable directory, failed inspection or unsupported backing chain returns exit 2. Strict mode returns 1 for a finding. Each successful inspection saves JSON and text. This preview covers one template hygiene rule. Full offline OpenSCAP assessment and PDF generation are future work.

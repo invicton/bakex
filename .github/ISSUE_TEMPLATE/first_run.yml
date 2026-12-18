@@ -1,0 +1,38 @@
+name: First run feedback
+description: Share a human or agent-assisted trial, including successful runs.
+title: "[First run] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Run `bakex scan --results examples/scans/sample-xccdf.xml --json` from the checkout with BakeX installed. Expect one pass and one failure.
+        Use public fixtures. Remove secrets, hostnames, paths and private findings. Report vulnerabilities via SECURITY.md.
+  - type: dropdown
+    id: tester
+    attributes:
+      label: Who ran the trial?
+      options:
+        - Human
+        - Human with AI assistance
+        - AI agent with operator permission
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Version, OS, installation method and command
+      description: Include a public CI link if available.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed result
+      description: Include the exit code and a short sanitized excerpt. Mention any steps you skipped.
+    validations:
+      required: true
+  - type: textarea
+    id: improvement
+    attributes:
+      label: What took the most effort or needed a guess?
+      description: What change would make you use this again?
