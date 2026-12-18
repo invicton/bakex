@@ -25,3 +25,7 @@ ruff check .
   either when parsing user input. Aliases are declared in `_ALIASES` in `bakex/cli.py` and
   resolved once in `main()` — if you add a subcommand alias, add it there too, or argparse
   will report the typed spelling and the command will fall through to the help text.
+
+## First-run feedback
+
+Run `bakex scan --results examples/scans/sample-xccdf.xml --json` from the checkout with BakeX installed. Expect one pass and one failure. When asked to test, record the exact version, OS, command, exit code and observed result. Mark skipped steps explicitly. Draft a short, sanitized report for the operator. Publish only with explicit permission, and check for duplicates first. [Feedback form](https://github.com/invicton/bakex/issues/new?template=first_run.yml)
