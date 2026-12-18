@@ -136,6 +136,8 @@ CLI answers to that vocabulary as well as the plain verbs:
 Nothing is renamed — the canonical names are what the docs use and what generated code
 should emit. An alias is exactly equivalent: same arguments, same output, same exit code.
 
+Source preview: `bakex scan --image FILE --format raw|qcow2` checks reusable Linux templates and saves PDF, JSON and text evidence. The scope is `offline-linux-template`. The JSON fields `key_filenames` and `populated_identity_paths` identify files to review. Exit 0 for completed inspection, 1 for strict-mode findings and 2 for input or inspection errors. [Offline guide](scan-first.md#offline-linux-template-preview-source-branch).
+
 BakeX 0.8.0: `bakex scan local` writes a PDF and the usual evidence. JSON output adds `pdf`, `label`, `os`, and `privileges`. See the [local guest options](scan-first.md#local-guest-pdf).
 
 ## CLI Exit Status Codes

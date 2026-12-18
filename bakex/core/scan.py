@@ -81,15 +81,22 @@ def scan_command(args: argparse.Namespace) -> int:
         if bool(args.image) != bool(args.format):
             raise ValueError("--image and --format must be used together")
         guest = args.target == "local"
-        if guest:
-            from bakex.core.local_assessment import elevate_probe, render_pdf, resolve_guest
+        with_pdf = guest or args.image is not None
+        if with_pdf:
+            from bakex.core.local_assessment import elevate_probe, render_pdf, report_stem, resolve_guest
 
             if args.output and (args.output_dir or args.output.suffix.lower() != ".pdf"):
                 raise ValueError("--output requires a .pdf filename and cannot be combined with --output-dir")
             if args.output and os.path.lexists(args.output):
                 raise ValueError(f"Output already exists: {args.output}")
+        if guest:
             args.local, args.profile, label, stem, os_name = resolve_guest(args)
             elevated = elevate_probe(args)
+        elif args.image:
+            if args.datastream or args.privilege:
+                raise ValueError("--datastream and --privilege require scan local")
+            label = args.label or args.image.stem
+            stem = report_stem(label)
         elif any((args.datastream, args.output, args.label, args.privilege, args.non_interactive, args.pdf)):
             raise ValueError("Local guest options require the positional target local")
         if bool(args.local) != bool(args.profile):
@@ -121,29 +128,28 @@ def scan_command(args: argparse.Namespace) -> int:
             report["source"] = str((args.image or args.archive or args.results or args.local).resolve())
             report["report_dir"] = str(destination)
             base = "report"
-            if guest:
-                base = args.output.stem if args.output else stem
-                pdf = args.output.absolute() if args.output else destination / f"{base}.pdf"
-                report.update(
-                    label=label,
-                    os=os_name,
-                    pdf=str(pdf),
-                    privileges="root" if elevated or os.geteuid() == 0 else "unprivileged",
-                )
-                staged_pdf = staging / f"{base}.pdf"
+            if with_pdf:
+                pdf_stem = args.output.stem if args.output else stem
+                pdf = args.output.absolute() if args.output else destination / f"{pdf_stem}.pdf"
+                report.update(label=label, pdf=str(pdf))
+                if guest:
+                    base = pdf_stem
+                    report.update(os=os_name, privileges="root" if elevated or os.geteuid() == 0 else "unprivileged")
+                staged_pdf = staging / f"{pdf_stem}.pdf"
                 staged_pdf.touch(mode=0o600, exist_ok=False)
                 report["report_metadata"] = render_pdf(report, staged_pdf)
-                (staging / "results-arf.xml").rename(staging / f"{base}.xml")
+                if guest:
+                    (staging / "results-arf.xml").rename(staging / f"{base}.xml")
             machine = json.dumps(report, indent=2)
             human = _text(report)
             (staging / f"{base}.json").write_text(machine + "\n", encoding="utf-8")
             (staging / f"{base}.txt").write_text(human + "\n", encoding="utf-8")
-            if guest:
+            if with_pdf:
                 human += f"\nPDF: {pdf}"
             staging.rename(destination)
-            if guest and args.output:
+            if with_pdf and args.output:
                 # Exclusive publication even if another scan chose the same filename.
-                os.link(destination / f"{base}.pdf", pdf)
+                os.link(destination / staged_pdf.name, pdf)
     except (OSError, ValueError, ET.ParseError, tarfile.TarError, ScanError) as exc:
         if args.json:
             print(json.dumps({"outcome": "error", "error": str(exc)}))

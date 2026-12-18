@@ -1,8 +1,10 @@
 """Read-only inspection of standalone Linux template images."""
 
+import hashlib
 import json
 import re
 import subprocess
+from collections import Counter
 from pathlib import Path
 
 
@@ -29,23 +31,59 @@ def inspect_template(path: Path, disk_format: str) -> dict:
         info = json.loads(_run(["qemu-img", "info", "-f", "qcow2", "--output=json", filename]))
         if info.get("format-specific", {}).get("data", {}).get("data-file"):
             raise ValueError("External QCOW2 data files are unsupported")
-    listing = _run(["guestfish", "--ro", f"--format={disk_format}", "-a", filename, "-i", "ls", "/etc/ssh"])
-    keys = sorted(name for name in listing.splitlines() if re.fullmatch(r"ssh_host_(?:[a-zA-Z0-9_-]+_)?key", name))
-    status = "fail" if keys else "pass"
+    guestfish = ["guestfish", "--ro", f"--format={disk_format}", "-a", filename, "-i"]
+    # Put fixed-width boolean responses before the variable-length SSH directory listing.
+    paths = ["/etc/machine-id", "/var/lib/dbus/machine-id"]
+    probe = []
+    for identity in paths:
+        probe.extend(["is-file", identity, "followsymlinks:true", ":"])
+    probe.extend(["exists", "/var/lib/systemd/random-seed", ":", "ls", "/etc/ssh"])
+    lines = _run([*guestfish, *probe]).splitlines()
+    if len(lines) < 3 or any(value not in ("true", "false") for value in lines[:3]):
+        raise ValueError("Unexpected guestfish response inspecting template files")
+    keys = sorted(name for name in lines[3:] if re.fullmatch(r"ssh_host_(?:[a-zA-Z0-9_-]+_)?key", name))
+    identities = [path for path, present in zip(paths, lines[:2], strict=True) if present == "true"]
+    populated = []
+    if identities:
+        # Compute checksums inside the appliance. Keep IDs and hashes out of reports.
+        checks = ["checksum", "sha256", identities[0]]
+        for identity in identities[1:]:
+            checks.extend([":", "checksum", "sha256", identity])
+        digests = _run([*guestfish, *checks]).splitlines()
+        if len(digests) != len(identities) or any(not re.fullmatch("[a-f0-9]{64}", d) for d in digests):
+            raise ValueError("Could not verify guest machine ID state")
+        placeholders = {hashlib.sha256(value).hexdigest() for value in (b"", b"uninitialized", b"uninitialized\n")}
+        populated = [name for name, digest in zip(identities, digests, strict=True) if digest not in placeholders]
+
+    rules = [
+        {
+            "id": "template-ssh-host-keys",
+            "severity": "high",
+            "title": "SSH private host key filenames in /etc/ssh",
+            "result": "fail" if keys else "pass",
+            "remediation": "Remove baked-in host keys from the template and verify unique host keys on first boot.",
+        },
+        {
+            "id": "template-machine-id",
+            "severity": "high",
+            "title": "Pre-populated system or D-Bus machine identity",
+            "result": "fail" if populated else "pass",
+            "remediation": "Reset the image machine identity before capture and verify unique IDs on two clones.",
+        },
+        {
+            "id": "template-random-seed",
+            "severity": "medium",
+            "title": "Saved systemd random seed in /var/lib/systemd/random-seed",
+            "result": "fail" if lines[2] == "true" else "pass",
+            "remediation": "Exclude the saved random seed from the template after shutdown and before distribution.",
+        },
+    ]
     return {
-        "scope": "offline-template-ssh-host-keys",
+        "scope": "offline-linux-template",
         "format": disk_format,
         "key_filenames": keys,
-        "counts": {status: 1},
-        "rules": [
-            {
-                "id": "template-ssh-host-keys",
-                "severity": "high",
-                "title": "Check for SSH host private key filenames in /etc/ssh",
-                "result": status,
-            }
-        ],
-        "next_step": "Review host key generation in the image recipe and verify unique keys on first boot."
-        if keys
-        else "Verify that deployed guests generate unique host keys on first boot.",
+        "populated_identity_paths": populated,
+        "counts": dict(Counter(rule["result"] for rule in rules)),
+        "rules": rules,
+        "next_step": "Review the image recipe and verify that two deployed guests generate distinct identities.",
     }

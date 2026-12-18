@@ -97,4 +97,4 @@ pipeline stage's log output, and the final compliance report — lives in
 
 ## Offline template preview
 
-For standalone RAW or QCOW2 Linux templates, see the [read-only SSH host key check](scan-first.md#offline-linux-template-preview-source-branch).
+For standalone RAW or QCOW2 Linux templates, see the [read-only identity checks and PDF report](scan-first.md#offline-linux-template-preview-source-branch).

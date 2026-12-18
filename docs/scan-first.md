@@ -106,4 +106,21 @@ bakex scan --image template.qcow2 --format qcow2 --json --strict
 bakex scan --image template.raw --format raw --json --strict
 ```
 
-BakeX opens the image read-only and lists conventional SSH private host key filenames in /etc/ssh. A filename warrants review even if its contents are empty. Public keys alone pass. A missing or unreadable directory, failed inspection or unsupported backing chain returns exit 2. Strict mode returns 1 for a finding. Each successful inspection saves JSON and text. This preview covers one template hygiene rule. Full offline OpenSCAP assessment and PDF generation are future work.
+BakeX inspects the template read-only. Use this preview on a reusable Linux image before cloning it. A running or already personalized guest can legitimately contain these files.
+
+| Rule | What triggers a finding |
+|---|---|
+| `template-ssh-host-keys` | A conventional SSH private host key filename in `/etc/ssh`, even if empty. Public key files alone pass. |
+| `template-machine-id` | A regular file at `/etc/machine-id` or `/var/lib/dbus/machine-id` with content other than an empty file or the systemd `uninitialized` marker. The report records paths only. |
+| `template-random-seed` | A saved `/var/lib/systemd/random-seed` path. |
+
+Each run writes `report.json`, `report.txt` and an image-name/UTC-timestamp PDF in a private run directory. Use `--output review.pdf` to choose a new filename or `--output-dir DIR` to choose the parent directory. Existing PDF paths are protected. Use `--label NAME` for a display name.
+
+```sh
+bakex scan --image template.raw --format raw --label staging-web --output review.pdf
+```
+
+Exit 0 means the inspection completed. With `--strict`, findings return 1.
+Exit 2 indicates an inspection or input error, including unreadable SSH directories and unsupported backing chains. Keep the disk offline and stable throughout the inspection. The checks measure template hygiene. For an OpenSCAP profile assessment use [the running guest workflow](#local-guest-pdf).
+
+Review the image build procedure before changing a template. Check that two fresh clones generate different identities and host keys. See [systemd machine ID semantics](https://www.freedesktop.org/software/systemd/man/249/machine-id.html).

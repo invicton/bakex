@@ -10,6 +10,15 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [Unreleased]
+
+- Inspect powered-off RAW and standalone QCOW2 Linux templates read-only with
+  `bakex scan --image FILE --format raw|qcow2`. The preview checks SSH host
+  key filenames, populated machine IDs and saved systemd random seeds.
+  It now writes a timestamped PDF alongside the JSON and text reports.
+  The offline JSON scope changes from `offline-template-ssh-host-keys` to
+  `offline-linux-template` to reflect the three checks.
+
 ## [0.8.0] — 2026-12-14
 
 - Run `bakex scan local` inside a Linux guest to generate a private PDF, text, JSON and native OpenSCAP evidence. Ubuntu 22.04 supports automatic profile selection when matching SCAP content is installed.
