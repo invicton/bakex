@@ -163,7 +163,7 @@ The scan reports the configured UID and GID. For an OS build, use `bakex scan --
 
 ## Share a test result
 
-For a first trial, share the BakeX revision, target OS or image type, profile ID, result counts and one unexpected rule ID. Full OpenSCAP evidence may contain host-specific information. Keep it local unless you have reviewed it for sharing.
+[Review the sample PDF](https://github.com/invicton/bakex/issues/127), [reply to the offline image call](https://github.com/invicton/bakex/issues/133) or [share a first-run result](https://github.com/invicton/bakex/issues/new?template=first_run.yml). A sanitized comment with the BakeX version, OS or image format, exit code, counts and one observation is enough. Keep reports, private paths, hostnames, IP addresses and credentials local.
 
 For automation, add `--json` to print the complete machine-readable report. By default a completed assessment returns 0 even with findings. Add `--strict` to return 1 for findings or incomplete evidence. An invalid input, missing scanner, or failed assessment returns 2. See the [CLI exit codes](api.md#cli-exit-status-codes).
 

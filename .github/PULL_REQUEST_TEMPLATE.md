@@ -18,6 +18,11 @@
 - [ ] If this adds or changes a blueprint: the "Validate community blueprints"
       check passes (schema + `blueprints/index.json` consistency)
 
+## Documentation and contributors
+
+- [ ] For user-facing changes, update the README and relevant guides and verify the example commands and links.
+- [ ] Link related issues and flag any contributor instructions or test requests this change makes obsolete.
+
 ## Checklist
 
 - [ ] I've read `CONTRIBUTING.md`

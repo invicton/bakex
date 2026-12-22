@@ -23,17 +23,17 @@ The demo reads a sample assessment with one failed SSH rule, then inspects a rep
 
 ## Try the offline image scan in 0.9.0
 
-From the 0.9.0 checkout, use an activated Python 3.11+ virtual environment on Linux with `guestfish` and `qemu-img`. Choose a trusted, powered-off standalone image and replace the filename below.
+Use an activated Python 3.11+ virtual environment on Linux with `guestfish` and `qemu-img`. Choose a trusted, powered-off standalone image and replace the filename below.
 
 ```sh
-python -m pip install .
+python -m pip install 'bakex==0.9.0'
 bakex version
 bakex scan --image ubuntu.qcow2 --format qcow2 --verify-source --strict --json
 ```
 
 For RAW disks, use `--format raw`. The [offline guide](docs/scan-first.md#offline-linux-templates) covers Ubuntu (DEB) and AlmaLinux (RPM). Review the PDF, JSON and text reports for SSH host key filenames, machine identity and a saved random seed. These three checks do not establish CIS compliance. With `--strict`, findings return 1 and inspection errors return 2. [Share a sanitized test result](https://github.com/invicton/bakex/issues/133).
 
-Tried the sample yourself or with an AI assistant? [Share a first-run result](https://github.com/invicton/bakex/issues/new?template=first_run.yml), including successful runs.
+**Want to help without a VM?** [Review the sample PDF](https://github.com/invicton/bakex/issues/127) or [try the quick start](#quick-start). A single observation is welcome. [Find a contribution that fits](#contributing).
 
 ## Why BakeX
 
@@ -81,7 +81,7 @@ HardeningBlueprint (YAML)  ──or──  5-Step Guided Wizard
 **Start with a free PDF.** This example reads three synthetic results from the 0.9.0 source tree. It needs Python 3.11 or later and no VM, OpenSCAP installation or cloud account. [Try a BakeX scan](docs/scan-first.md).
 
 ```bash
-git clone --depth 1 https://github.com/invicton/bakex.git
+git clone --depth 1 --branch v0.9.0 https://github.com/invicton/bakex.git
 cd bakex
 python3 -m venv .venv
 . .venv/bin/activate
@@ -298,13 +298,16 @@ The disk shown here came from a report-only build. The separate enforced run blo
 
 ## Contributing
 
-Bug reports, feature requests, and PRs are welcome — see
-[CONTRIBUTING.md](CONTRIBUTING.md) for the dev workflow and
-[`good first issue`](https://github.com/invicton/bakex/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
-for curated starting points (most are pure-YAML blueprint work with acceptance
-criteria and a local verify command included). Please follow the
-[Code of Conduct](CODE_OF_CONDUCT.md). Found a security issue? See
-[SECURITY.md](SECURITY.md) instead of opening a public issue.
+Choose one way to help. No cloud account is required.
+
+| What you have | Where to start |
+|---|---|
+| A PDF reader | [Review the Ubuntu report in #127](https://github.com/invicton/bakex/issues/127). Which page helped you decide what to fix first? |
+| Python 3.11+ | Try the [quick start](#quick-start) yourself or with an AI assistant. [Share first-run feedback](https://github.com/invicton/bakex/issues/new?template=first_run.yml), including successful runs. |
+| A powered-off test image | [Try one RAW or QCOW2 scan in #133](https://github.com/invicton/bakex/issues/133). Tell us whether the reports agree. |
+| Time for a PR | Browse [good first issues](https://github.com/invicton/bakex/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [help wanted](https://github.com/invicton/bakex/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). Comment with the part you want to tackle and follow the [contributor guide](CONTRIBUTING.md). |
+
+Reply on the matching issue when one exists. Share the version, OS, exit code and a sanitized observation. Keep reports, logs, identifiers and credentials private. Follow the [Code of Conduct](CODE_OF_CONDUCT.md) and [report vulnerabilities privately](SECURITY.md).
 
 ## Project history
 

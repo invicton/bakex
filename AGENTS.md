@@ -30,6 +30,12 @@ ruff check .
 
 Before posting or refreshing public instructions, compare the current PyPI package and GitHub release with the exact CLI and example used. Verify commands in that released version. Check the PDF renderer version, original assessment time, benchmark edition, totals, links and privacy. Label historical evidence explicitly. Never relabel an older PDF, publish private machine evidence or present a local preview as a released feature. Refresh public links when a verified replacement is ready.
 
+## README and community issues
+
+- Update README.md and the relevant guide in the same PR as a user-visible change. Check the quick start, example files, CLI flags, expected results and links. Distinguish the published release from work on main.
+- When inviting contributors, check open issues and PRs first. Reuse the matching thread. Welcome newcomers with one specific task, prerequisites, a local verification command, expected results and a way to reply. Offer a no-cloud route when possible. A sanitized comment can be enough.
+- At release time, review the contributor links, issue forms and open calls for testing against the published version. Refresh stale instructions, credit existing work and avoid asking for completed tasks. Keep invitations open to everyone. Obtain permission before posting or editing public issues.
+
 ## First-run feedback
 
 Run `bakex scan --results examples/scans/sample-xccdf.xml --json` from the checkout with BakeX installed. Expect one pass and one failure. When asked to test, record the exact version, OS, command, exit code and observed result. Mark skipped steps explicitly. Draft a short, sanitized report for the operator. Publish only with explicit permission, and check for duplicates first. [Feedback form](https://github.com/invicton/bakex/issues/new?template=first_run.yml)
