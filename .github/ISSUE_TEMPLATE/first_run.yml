@@ -5,7 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Run `bakex scan --results examples/scans/sample-xccdf.xml --json` from the checkout with BakeX installed. Expect one pass and one failure.
+        For [sample PDF feedback](https://github.com/invicton/bakex/issues/127) or [offline image tests](https://github.com/invicton/bakex/issues/133), reply there instead of opening a duplicate.
+        For a new trial, run `bakex scan --results examples/scans/sample-xccdf.xml --json` from the checkout with BakeX installed. Expect one pass and one failure.
         Use public fixtures. Remove secrets, hostnames, paths and private findings. Report vulnerabilities via SECURITY.md.
   - type: dropdown
     id: tester

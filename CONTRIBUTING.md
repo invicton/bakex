@@ -7,12 +7,13 @@ Thank you for your interest in contributing! BakeX is an Apache-2.0, multi-cloud
 DevSecOps platform for reproducible OS hardening. All contributions — code, blueprint
 templates, bug reports, documentation — are welcome.
 
-> **Fastest first contribution: a community blueprint.** Blueprints are pure YAML —
-> no Python required — and each open
-> [`blueprint` issue](https://github.com/invicton/bakex/issues?q=is%3Aissue+is%3Aopen+label%3Ablueprint)
-> ships with acceptance criteria and a local verify command. The
-> [Blueprint Library Guide](blueprints/CONTRIBUTING.md) walks through every field,
-> from fork to merged PR.
+### Pick a contribution
+
+- **Give feedback without writing code.** [Read a sample PDF or try a scan](README.md#contributing). A comment about a confusing step or a successful run is enough.
+- **Write docs or tests.** Find an [open starter issue](https://github.com/invicton/bakex/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Check recent comments and linked PRs, then describe the part you want to take. Ask for help on the same thread.
+- **Contribute YAML.** Choose an [open blueprint request](https://github.com/invicton/bakex/issues?q=is%3Aissue+is%3Aopen+label%3Ablueprint) and follow the [Blueprint Library Guide](blueprints/CONTRIBUTING.md).
+
+For a PR, start from current `main` on your fork, link the issue and include your verification command and outcome. Mark skipped tests explicitly. Keep private evidence out of issues and PRs.
 
 Please follow the [Code of Conduct](CODE_OF_CONDUCT.md) in all project spaces.
 Found a security vulnerability? See [SECURITY.md](SECURITY.md) instead of
@@ -42,7 +43,7 @@ cd bakex
 
 # Install with all provider extras
 pip install uv
-uv sync --extra all-providers --extra dev
+uv sync --extra all-providers --group dev
 
 # Run the development server
 uv run uvicorn bakex.main:app --reload
