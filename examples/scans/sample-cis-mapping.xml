@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic parsing fixture only. No real machine, benchmark coverage or compliance claim.
+     The three example rule IDs are illustrative. Only the Ubuntu 22.04 v2.0.0
+     recommendation numbers and the mapping relationships are drawn from SSG 0.1.81. -->
+<Benchmark xmlns="http://checklists.nist.gov/xccdf/1.2" id="xccdf_org.ssgproject.content_benchmark_UBUNTU_22-04">
+  <version>0.1.81</version>
+  <Profile id="xccdf_org.example_profile_cis_demo">
+    <version>2.0.0</version>
+    <title>CIS Ubuntu 22.04 Level 1 Server | Synthetic example only</title>
+    <reference>https://www.cisecurity.org/benchmark/ubuntu_linux</reference>
+  </Profile>
+  <Rule id="xccdf_org.example_rule_bootloader">
+    <title>Check bootloader password policy</title>
+    <reference href="https://www.cisecurity.org/benchmark/ubuntu_linux/">1.4.1</reference>
+  </Rule>
+  <Rule id="xccdf_org.example_rule_uefi">
+    <title>Check UEFI bootloader password policy</title>
+    <reference href="https://www.cisecurity.org/benchmark/ubuntu_linux/">1.4.1</reference>
+  </Rule>
+  <Rule id="xccdf_org.example_rule_file_modes">
+    <title>Check for world-writable files</title>
+    <reference href="https://www.cisecurity.org/benchmark/ubuntu_linux/">7.1.11</reference>
+  </Rule>
+  <TestResult id="xccdf_org.example_testresult_cis_demo">
+    <benchmark id="xccdf_org.ssgproject.content_benchmark_UBUNTU_22-04" href="sample-cis-mapping.xml"/>
+    <profile idref="xccdf_org.example_profile_cis_demo"/>
+    <rule-result idref="xccdf_org.example_rule_bootloader" severity="high"><result>pass</result></rule-result>
+    <rule-result idref="xccdf_org.example_rule_uefi" severity="high"><result>fail</result></rule-result>
+    <rule-result idref="xccdf_org.example_rule_file_modes" severity="medium"><result>pass</result></rule-result>
+  </TestResult>
+</Benchmark>
