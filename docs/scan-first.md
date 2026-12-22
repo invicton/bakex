@@ -13,7 +13,7 @@ Look for one passing rule and one high-severity failure about SSH empty password
 From the 0.9.0 checkout, try this synthetic assessment.
 
 ```sh
-bakex scan --results tests/providers/fixtures/aws/incomplete.xml --strict --json
+bakex scan --results examples/scans/incomplete-xccdf.xml --strict --json
 ```
 
 One rule passed and the other returned `notchecked`. The report shows
