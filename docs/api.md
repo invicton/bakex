@@ -118,7 +118,7 @@ Prefer Application Default Credentials or impersonation for GCP. Use `service_ac
 | `bakex serve` | Run the web app + API |
 | `bakex version` | Print the build version |
 | `bakex validate FILE...` | Validate blueprint YAML against the `HardeningBlueprint` schema. `--json` for machine-readable results. Alias: `proof`. |
-| `bakex scan` | Read an assessment XML, scan a local Linux system with OpenSCAP, or inspect the configured runtime identity of a Docker archive. See [scan modes and exit codes](#cli-exit-status-codes). |
+| `bakex scan` | Read an assessment XML, scan a local Linux system with OpenSCAP, inspect an offline Linux template from source, or check the runtime identity of a Docker archive. See [scan modes and exit codes](#cli-exit-status-codes). |
 | `bakex build FILE\|NAME` | Build an OS image from a blueprint file or bundled profile, or export a Containerfile/Dockerfile through Buildx. `--output-dir DIR`, `--json`. Alias: `bake`. |
 | `bakex blueprints` | List the bundled blueprint names `build` accepts. `--json`. Alias: `pantry`. |
 
@@ -136,9 +136,15 @@ CLI answers to that vocabulary as well as the plain verbs:
 Nothing is renamed — the canonical names are what the docs use and what generated code
 should emit. An alias is exactly equivalent: same arguments, same output, same exit code.
 
-Source preview: `bakex scan --image FILE --format raw|qcow2` checks reusable Linux templates and saves PDF, JSON and text evidence. The scope is `offline-linux-template`. The JSON fields `key_filenames` and `populated_identity_paths` identify files to review. Exit 0 for completed inspection, 1 for strict-mode findings and 2 for input or inspection errors. [Offline guide](scan-first.md#offline-linux-template-preview-source-branch).
+In 0.9.0, `bakex scan --image FILE --format raw|qcow2` checks reusable Linux templates and saves PDF, JSON and text evidence. The scope is `offline-linux-template`. The JSON fields `os`, `architecture` and `package_format` describe the guest. For example, an AlmaLinux disk can have `package_format: rpm` and `format: qcow2`. An undetected package format returns `unknown`. See `key_filenames`, `populated_identity_paths` and `random_seed_present` for findings. With `--verify-source`, `source_sha256` contains the matching before/after file digest. Otherwise it is `null`. Detected source changes return 2 without reports. Exit 0 for completed inspection, 1 for strict-mode findings and 2 for input or inspection errors. [Offline guide](scan-first.md#offline-linux-templates).
 
-BakeX 0.8.0: `bakex scan local` writes a PDF and the usual evidence. JSON output adds `pdf`, `label`, `os`, and `privileges`. See the [local guest options](scan-first.md#local-guest-pdf).
+Since 0.8.0, `bakex scan local` writes a PDF and the usual evidence. JSON output adds `pdf`, `label`, `os`, and `privileges`. See the [local guest options](scan-first.md#local-guest-pdf).
+
+The [CIS report guide](scan-first.md#cis-reports) adds `--pdf` for `scan --results XML`. Use `--output FILE.pdf` or `--output-dir DIR` with this option. For matched CIS profiles, JSON adds `benchmark_profile`, `rules[].control_ids`, `category` on selected rows, `control_results`, `control_counts` and `category_counts`. The original `counts` and strict outcome remain rule-based. The CIS PDF page count is in `report_metadata.pages`. Exit codes remain 0 for success, 1 for strict findings or incomplete evidence, 2 for invalid input or processing errors.
+
+In the [private Linux baseline](scan-first.md#private-linux-baseline), `bakex scan local --private --production-safe --json` returns `scope=linux-baseline`, `profile_id=bakex-linux-baseline-v1`, `lifecycle` (status, scope, end and as_of), `coverage`, `rules`, `counts`, `incomplete`, `outcome` and PDF metadata. Both `report_dir` and `pdf` are relative to the output parent. No source path or privilege field is emitted. Exit 0 means the scan completed. With `--strict`, findings or incomplete coverage return 1. Exit 2 indicates invalid options or scan failure. Argument syntax errors go to stderr.
+
+For AWS builds in 0.9.0, `bakex build --json` includes a `compliance` object on success. Review its effective `profile`, `benchmark`, result `counts`, `failures` by severity, scanner `exit_code`, XML `sha256`, `fail_on_findings`, `severity_threshold` and `blocking_findings`. A report-only build can have blocking findings. A blocked build exits 1 with no AMI ID. See [AWS verification limits](build-images.md#aws-verification-limits).
 
 ## CLI Exit Status Codes
 

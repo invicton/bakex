@@ -11,10 +11,14 @@ Requires the [aws] optional extra: pip install bakex[aws]
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
+import re
 import sys
 import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
 
 PROVIDER_NAME = "aws"
 
@@ -215,6 +219,107 @@ def test_connection(params: dict) -> dict:
         raise ValueError(f"Connection test failed: {exc}") from exc
 
 
+_SEVERITIES = ("low", "medium", "high", "critical")
+
+
+def _scan_command(params: dict) -> tuple[str, dict]:
+    """Prepare and validate the guest command before allocating an instance."""
+    profile = params.get("profile")
+    stream = params.get("datastream")
+    if not isinstance(profile, str) or not profile.strip() or profile.startswith("-"):
+        raise ValueError("AWS builds require an OpenSCAP profile")
+    if not isinstance(stream, str) or not stream.startswith("/") or "\0" in stream:
+        raise ValueError("AWS builds require an absolute guest datastream path")
+    if (
+        type(params.get("fail_on_findings", True)) is not bool
+        or params.get("severity_threshold", "medium") not in _SEVERITIES
+    ):
+        raise ValueError("Invalid AWS compliance policy")
+    if "benchmark" in params and (not isinstance(params["benchmark"], str) or not params["benchmark"].strip()):
+        raise ValueError("Invalid AWS benchmark identifier")
+    controls = {}
+    for name, spec in params.get("controls", {}).items():
+        enabled = spec.get("enabled") if isinstance(spec, dict) else spec
+        if type(enabled) is not bool or not name.strip():
+            raise ValueError("Invalid AWS control override")
+        controls[name] = enabled
+    tailoring = params.get("tailoring_xml")
+    if bool(controls) != bool(tailoring):
+        raise ValueError("AWS control overrides require compiled tailoring")
+    if tailoring:
+        ns = "{http://checklists.nist.gov/xccdf/1.2}"
+        try:
+            doc = ET.fromstring(tailoring)
+        except ET.ParseError as exc:
+            raise ValueError("Invalid AWS tailoring XML") from exc
+        profiles = doc.findall(ns + "Profile")
+        if len(profiles) != 1 or profiles[0].get("extends") != profile or not profiles[0].get("id"):
+            raise ValueError("Unexpected tailoring profile")
+        selected = profiles[0].findall(ns + "select")
+        if len(selected) != len(controls) or {r.get("idref"): r.get("selected") for r in selected} != {
+            key: str(value).lower() for key, value in controls.items()
+        }:
+            raise ValueError("Tailoring does not match the requested controls")
+        profile = profiles[0].get("id")
+
+    config = dict(
+        profile=profile, benchmark=params.get("benchmark"), datastream=stream, controls=controls, tailoring=tailoring
+    )
+    payload = base64.b64encode(json.dumps(config).encode()).decode()
+    program = Path(__file__).with_name("_aws_scan.py").read_text(encoding="utf-8")
+    command = f"python3 -I - {payload} <<'BAKEX_SCAN'\n{program}\nBAKEX_SCAN"
+    if len(command.encode()) > 24000:
+        raise ValueError("AWS tailoring exceeds BakeX's SSM command budget")
+    return command, config
+
+
+def _check_receipt(invocation: dict, config: dict, params: dict) -> dict:
+    """Enforce the policy locally, even when the SSM command succeeded."""
+    try:
+        receipt = json.loads(invocation["StandardOutputContent"])
+        counts = receipt["counts"]
+        failures = receipt["failures"]
+        failed = counts.get("fail", 0)
+        if (
+            invocation.get("Status") != "Success"
+            or type(invocation.get("ResponseCode")) is not int
+            or invocation["ResponseCode"] != 0
+            or type(receipt["exit_code"]) is not int
+            or receipt["profile"] != config["profile"]
+            or (config["benchmark"] and receipt["benchmark"] != config["benchmark"])
+            or not re.fullmatch("[0-9a-f]{64}", receipt["sha256"])
+            or counts.keys() - {"pass", "fail", "notselected", "notapplicable"}
+            or failures.keys() - {*_SEVERITIES, "unknown"}
+            or any(type(v) is not int or v <= 0 for v in [*counts.values(), *failures.values()])
+            or not (counts.get("pass") or failed)
+            or sum(failures.values()) != failed
+            or receipt["exit_code"] != (2 if failed else 0)
+        ):
+            raise ValueError("Inconsistent scan summary")
+    except (AttributeError, KeyError, ValueError, TypeError) as exc:
+        raise RuntimeError("AWS compliance gate blocked AMI creation: missing or invalid scan evidence") from exc
+    threshold = params.get("severity_threshold", "medium")
+    enforce = params.get("fail_on_findings", True)
+    blocking = sum(
+        count for level, count in failures.items() if level not in _SEVERITIES[: _SEVERITIES.index(threshold)]
+    )
+    if enforce and blocking:
+        raise RuntimeError(
+            f"AWS compliance gate blocked AMI creation: {blocking} finding(s) at or above {threshold} or unknown severity"
+        )
+    return {
+        "profile": config["profile"],
+        "benchmark": receipt["benchmark"],
+        "counts": counts,
+        "failures": failures,
+        "sha256": receipt["sha256"],
+        "exit_code": receipt["exit_code"],
+        "fail_on_findings": enforce,
+        "severity_threshold": threshold,
+        "blocking_findings": blocking,
+    }
+
+
 def execute_build(params: dict) -> dict:
     """Full EC2 → SSM → prehard → Ansible-Lockdown → OpenSCAP → CreateImage pipeline.
 
@@ -234,8 +339,7 @@ def execute_build(params: dict) -> dict:
     base_image = params.get("base_image", "")
     profile_name = params.get("profile_name", "unnamed")
     profile_version = params.get("profile_version", "0.0.0")
-    profile_id = params.get("profile", "")
-    datastream = params.get("datastream", "")
+    oscap_cmd, scan_config = _scan_command(params)
     instance_type = params.get("instance_type") or "t3.medium"
     root_volume_size_gb = int(params.get("root_volume_size_gb") or 20)
     extra_volumes = params.get("extra_volumes", [])
@@ -434,15 +538,15 @@ def execute_build(params: dict) -> dict:
             logger.info("Compliance hardening complete")
 
         # 5. Run OpenSCAP scan via SSM
-        oscap_cmd = f"oscap xccdf eval --profile {profile_id} --results /tmp/scap-results.xml {datastream} || true"
         scan_resp = ssm.send_command(
             InstanceIds=[instance_id],
             DocumentName="AWS-RunShellScript",
             Parameters={"commands": [oscap_cmd]},
             TimeoutSeconds=600,
         )
-        _poll_ssm_command(ssm, scan_resp["Command"]["CommandId"], instance_id)
-        logger.info("OpenSCAP scan complete")
+        invocation = _poll_ssm_command(ssm, scan_resp["Command"]["CommandId"], instance_id)
+        compliance = _check_receipt(invocation, scan_config, params)
+        logger.info("OpenSCAP assessment complete: %s", compliance["counts"])
 
         # 5.5 Cleanup history and logs
         logger.info("Cleaning up instance logs and history before snapshot")
@@ -485,6 +589,7 @@ def execute_build(params: dict) -> dict:
             "artifact_type": "ami",
             "region": region,
             "metadata": {
+                "compliance": compliance,
                 "profile_name": profile_name,
                 "profile_version": profile_version,
                 "instance_id": instance_id,

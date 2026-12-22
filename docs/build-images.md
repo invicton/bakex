@@ -115,3 +115,49 @@ artifact_path = job["artifact_id"]
 Successful receipts include id, profile_name, provider_name, status, artifact_id and artifact_type. Container receipts also include the image config digest in image_id, the tag, and the final user. Failed jobs return status failed, a null artifact_id and an error. Pin base images and supply reviewed recipes when another application generates or selects them. A Containerfile or Ansible playbook executes build instructions with the permissions of its worker. The CLI and receipt format work independently of an AI model or SDK.
 
 See the [blueprint schema](schema/hardening-blueprint.schema.json), [Docker remote builder reference](https://docs.docker.com/build/builders/drivers/remote/), and [Docker image archive exporters](https://docs.docker.com/build/exporters/oci-docker/).
+
+## AWS verification limits
+
+### Migrating an AWS build to 0.9.0
+
+Use a trusted, SSM-managed Linux base image with Python 3, `oscap` and the
+SCAP datastream already installed. Confirm that the configured file is
+readable and that the benchmark and profile IDs match your installed
+content. An Ubuntu 22.04 example from a guest using ComplianceAsCode 0.1.81
+reports `xccdf_org.ssgproject.content_benchmark_UBUNTU_22-04`. IDs may vary
+by release. The AWS provider does not install missing scanner content.
+Use reviewed blueprints and roles. Running a cloud build can incur charges.
+
+1. BakeX checks the profile, absolute guest datastream path, threshold and
+   control selections before allocating EC2 resources. If controls are set,
+   it compiles XCCDF tailoring and scans the generated profile.
+2. The SSM guest command writes fresh XML in a temporary directory. It
+   requires one assessment for the requested benchmark and effective profile.
+   Explicitly enabled controls must be measured. Disabled controls must be
+   omitted or unselected. At least one rule must pass or fail.
+3. Scanner exit 0 must agree with zero failures. Exit 2 requires matching
+   failed rules. Other exit codes, unknown rule outcomes, unchecked rules,
+   missing or malformed evidence and inconsistent summaries stop the build.
+4. BakeX checks the returned counts before requesting an AMI. The default
+   threshold is `medium`. Failed rules at or above the threshold, and failed
+   rules of unknown severity, block export. Setting
+   `compliance.fail_on_findings: false` permits findings only when the
+   assessment itself is complete. The provider attempts instance termination
+   on both success and failure.
+
+Inspect `compliance` in the successful [CLI receipt](api.md#cli-exit-status-codes).
+SSM returns a summary and the SHA-256 of the XML. The temporary XML is removed.
+This is evidence reported by the guest before capture. It cannot authenticate
+the guest or establish the state of a later clone. Verify the finished image
+independently. Live EC2 builds have not been qualified for this change.
+
+Run the provider tests with development dependencies and no AWS account.
+
+```sh
+AWS_EC2_METADATA_DISABLED=true python -m pytest -q tests/providers/test_provider_aws.py --no-cov
+```
+
+Tests use mocked EC2 and SSM clients and run the guest program against a
+stand-in scanner with saved XCCDF samples. The optional live AWS smoke test
+requires a prepared Ubuntu AMI supplied in `BAKEX_AWS_TEST_AMI`. It uses
+report-only mode and can create a billable AMI.

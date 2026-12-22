@@ -36,10 +36,14 @@ def _build_params(profile: ComplianceProfile, credentials: dict | None = None) -
         "profile_version": profile.metadata.version,
     }
 
-    if profile.target.provider == "kvm":
+    if profile.target.provider in ("kvm", "aws"):
         params["fail_on_findings"] = profile.compliance.fail_on_findings
         params["severity_threshold"] = profile.compliance.severity_threshold
         params["controls"] = profile.model_dump()["controls"]
+    if profile.target.provider == "aws" and profile.controls:
+        from bakex.openscap.tailoring import build_tailoring_xml
+
+        params["tailoring_xml"] = build_tailoring_xml(profile)
     if profile.target.output_format:
         params["output_format"] = profile.target.output_format
     # Pass expanded blueprint sections so subprocess providers can apply them

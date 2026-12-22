@@ -7,6 +7,8 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from bakex.openscap.benchmark import enrich
+
 # XML namespace prefixes used by OpenSCAP ARF output
 _NS = {
     "arf": "http://scap.nist.gov/schema/asset-reporting-format/1.1",
@@ -61,7 +63,7 @@ def parse_arf(arf_path: Path, *, require_single: bool = False) -> dict:
     for rule in rules:
         counts[rule["result"]] = counts.get(rule["result"], 0) + 1
 
-    return {
+    report = {
         "benchmark_id": benchmark_el.get("id", "") if benchmark_el is not None else "",
         "profile_id": profile_el.get("idref", "") if profile_el is not None else "",
         "start_time": test_result.get("start-time", ""),
@@ -70,6 +72,8 @@ def parse_arf(arf_path: Path, *, require_single: bool = False) -> dict:
         "rules": rules,
         "counts": counts,
     }
+    enrich(report, root, result=test_result)
+    return report
 
 
 def _test_results(root: ET.Element) -> list[ET.Element]:

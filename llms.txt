@@ -1,6 +1,6 @@
 # BakeX
 
-> Bake your hardened, CIS/STIG-benchmarked golden image from a YAML blueprint on any cloud (or locally via KVM) and export compliance evidence as PDF or SARIF.
+> Assess Linux guests, render saved OpenSCAP evidence as a PDF and build images from YAML blueprints on supported providers or local KVM.
 
 ## Former names (disambiguation)
 
@@ -27,7 +27,7 @@ For the host CLI, run these commands from the checkout in an activated Python 3.
 
 ```bash
 python -m pip install .
-bakex scan --results examples/scans/sample-xccdf.xml --json
+bakex scan --results examples/scans/sample-cis-mapping.xml --pdf --json
 bakex validate blueprints/ubuntu/22.04/cis-l1-aws.yaml --json
 ```
 
@@ -46,7 +46,15 @@ profile. To generate one, follow the published JSON Schema and validate before b
 - Aliases resolve to the same commands: `bake`=`build`, `proof`=`validate`, `pantry`=`blueprints`.
   Prefer the canonical names in generated code; accept either when reading user input.
 
-In BakeX 0.8.0, `bakex scan local --non-interactive --json` assesses the current Linux guest and returns the PDF path in `pdf`. For v0.7.0, use the explicit datastream form in the [scan guide](docs/scan-first.md).
+Check `bakex version` first. From the 0.9.0 checkout on Linux with guestfish and qemu-img, use `bakex scan --image template.qcow2 --format qcow2 --verify-source --strict --json` on a trusted, powered-off disk. Read `os`, `architecture`, `package_format` (for example, Ubuntu `deb` or AlmaLinux `rpm`), `source_sha256`, `counts` and `pdf`. The disk `--format` is always `qcow2` or `raw`. This preview covers three template hygiene checks. Exit 1 means strict findings and 2 means inspection failed. See the [offline guide](docs/scan-first.md#offline-linux-templates).
+
+In 0.9.0, `bakex scan --results assessment.xml --pdf --json` renders saved evidence. Verify CLI support first. With a matching CIS benchmark, compare rule `counts` and distinct `control_counts` separately. Never invent missing recommendation IDs or present a replay as a new scan. [Mapping and privacy](docs/scan-first.md#cis-reports).
+
+For a private Linux baseline in BakeX 0.9.0, check `bakex scan --help` for `--private` first. Use `bakex scan local --private --production-safe --json --strict`. Stop if unsupported. Never substitute the ordinary scan for a private request. Read `lifecycle`, `counts` and `incomplete`. Paths are relative to the scan output parent. Keep reports local. [Coverage](docs/scan-first.md#private-linux-baseline).
+
+Since BakeX 0.8.0, `bakex scan local --non-interactive --json` assesses the current Linux guest and returns the PDF path in `pdf`. For v0.7.0, use the explicit datastream form in the [scan guide](docs/scan-first.md).
+
+For AWS, check the [guest prerequisites and policy](docs/build-images.md#aws-verification-limits) before building. A build can incur charges. In 0.9.0 check the `compliance` field in the build JSON for the effective profile, coverage, policy and failures. Do not treat a report-only build as proof of compliance.
 
 ## Key files
 

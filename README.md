@@ -1,6 +1,6 @@
 # BakeX
 
-**Describe your hardened OS in a YAML blueprint; BakeX builds the CIS/STIG-benchmarked golden image on any cloud — or locally on KVM — and hands you the compliance evidence.**
+**Inspect a Linux template before cloning it, assess a running guest and build images from version-controlled YAML blueprints.**
 
 > **Formerly Stratum.** This project was released as **Stratum** (`pip install stratumoss`)
 > through v0.5.2 and renamed to **BakeX** at v0.6.0 — same project, same team, same
@@ -21,7 +21,17 @@
 
 The demo reads a sample assessment with one failed SSH rule, then inspects a report-only Ubuntu KVM export. [Reproduce the scan](docs/scan-first.md) or [build a disk](docs/build-images.md).
 
-The [offline template preview](docs/scan-first.md#offline-linux-template-preview-source-branch) checks SSH host key filenames, machine identity and saved random seeds in RAW and QCOW2 images. Run from source to generate PDF, JSON and text reports.
+## Try the offline image scan in 0.9.0
+
+From the 0.9.0 checkout, use an activated Python 3.11+ virtual environment on Linux with `guestfish` and `qemu-img`. Choose a trusted, powered-off standalone image and replace the filename below.
+
+```sh
+python -m pip install .
+bakex version
+bakex scan --image ubuntu.qcow2 --format qcow2 --verify-source --strict --json
+```
+
+For RAW disks, use `--format raw`. The [offline guide](docs/scan-first.md#offline-linux-templates) covers Ubuntu (DEB) and AlmaLinux (RPM). Review the PDF, JSON and text reports for SSH host key filenames, machine identity and a saved random seed. These three checks do not establish CIS compliance. With `--strict`, findings return 1 and inspection errors return 2. [Share a sanitized test result](https://github.com/invicton/bakex/issues/133).
 
 Tried the sample yourself or with an AI assistant? [Share a first-run result](https://github.com/invicton/bakex/issues/new?template=first_run.yml), including successful runs.
 
@@ -31,10 +41,11 @@ Hardened image builds are usually manual, non-reproducible, and audited in a
 scramble: someone runs a checklist against a VM, someone else screenshots the
 scanner output, and six months later nobody can say why a rule was disabled.
 BakeX collapses that into one version-controlled YAML file — the blueprint —
-and gives every build the same pipeline: provision, harden with
-[Ansible-Lockdown](https://github.com/ansible-lockdown), scan with OpenSCAP,
-snapshot, tear down. Your security team gets an A–F grade and a SARIF report;
-your platform team gets a golden image and a `curl` one-liner to rebuild it.
+so teams can review hardening settings and repeat builds. Scan coverage and
+export controls depend on the provider. In 0.9.0 BakeX checks OpenSCAP evidence
+before creating an AWS AMI. Review the build receipt for the chosen policy
+and any findings it allowed.
+See [AWS verification limits](docs/build-images.md#aws-verification-limits).
 
 ## How It Works
 
@@ -67,22 +78,26 @@ HardeningBlueprint (YAML)  ──or──  5-Step Guided Wizard
 
 ## Quick Start
 
-**Start with a scan.** Read a sample assessment, scan a Linux test machine or check a container archive, then use a finding to guide your next image build. [Try a BakeX scan](docs/scan-first.md).
+**Start with a free PDF.** This example reads three synthetic results from the 0.9.0 source tree. It needs Python 3.11 or later and no VM, OpenSCAP installation or cloud account. [Try a BakeX scan](docs/scan-first.md).
 
 ```bash
-git clone --branch v0.8.0 --depth 1 https://github.com/invicton/bakex.git
+git clone --depth 1 https://github.com/invicton/bakex.git
 cd bakex
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install "bakex==0.8.0"
-bakex scan --results examples/scans/sample-xccdf.xml
+python -m pip install .
+bakex scan --results examples/scans/sample-cis-mapping.xml --pdf --label demo
 ```
 
-The clone supplies the example XML, blueprints, and Containerfile. With your own input files, only the installed CLI is needed for the archive and XML scans. To check the runtime identity in your own Docker archive, run `bakex scan --archive app.tar`.
+Open the printed PDF path. Two rules pass and one fails. CIS 1.4.1 has a passing and a failing rule, so the index counts it as one failed recommendation. CIS 7.1.11 passes. The clone supplies the example XML, blueprints and Containerfile. With your own input files, only the installed CLI is needed for the archive and XML scans. To check the runtime identity in your own Docker archive, run `bakex scan --archive app.tar`.
 
 Use `bakex scan --local "$DATASTREAM" --profile "$PROFILE_ID"` to assess a Linux system with OpenSCAP. Each run saves text and JSON reports under `data/scans/`. Add `--json` for machine-readable output or `--strict` to return exit code 1 when findings or incomplete checks remain. The container archive check covers the configured runtime UID and GID.
 
-In BakeX 0.8.0, `bakex scan local` assesses a running Linux guest and saves a hostname-timestamp PDF. See [guest prerequisites and options](docs/scan-first.md#local-guest-pdf).
+**CIS reports in 0.9.0** — [Inspect a saved assessment](docs/scan-first.md#cis-reports) with `bakex scan --results assessment.xml --pdf` in this checkout. With matching benchmark references the PDF includes a linked contents page, failure chart, numbered CIS index and individual XCCDF results. See the [Ubuntu 22.04 example PDF](docs/assets/ubuntu-22.04-sample-assessment.pdf).
+
+**Private Linux baseline in 0.9.0** — `bakex scan local --private --production-safe` runs six checks without OpenSCAP or sudo. The [private baseline guide](docs/scan-first.md#private-linux-baseline) explains the limits, anonymous PDF and incomplete results.
+
+Since BakeX 0.8.0, `bakex scan local` assesses a running Linux guest and saves a hostname-timestamp PDF. See [guest prerequisites and options](docs/scan-first.md#local-guest-pdf).
 
 ### Docker Compose (recommended — everything preinstalled)
 
@@ -103,12 +118,12 @@ persistent `./data`, `./profiles`, and `./plugins/providers` automatically.
 ### Published image
 
 ```bash
-docker run -p 8000:8000 ghcr.io/invicton/bakex:0.8.0
+docker run -p 8000:8000 ghcr.io/invicton/bakex:0.9.0
 ```
 
 ### PyPI
 
-BakeX 0.8.0 includes the scan and build CLI and the Linux desktop launcher. Choose the extras for the providers you use.
+BakeX includes the scan and build CLI and the Linux desktop launcher. Choose the extras for the providers you use.
 
 ```bash
 pip install "bakex[all-providers]"   # or pick extras: aws, gcp, azure, linode, digitalocean, proxmox
@@ -117,7 +132,9 @@ bakex serve --port 8000              # or: uvicorn bakex.main:app --port 8000
 
 `bakex version` prints the build; `bakex serve --help` lists options.
 
-Blueprints are scriptable end to end — no UI required:
+For AWS builds, install `python -m pip install ".[aws]"` from this 0.9.0 checkout.
+Review [guest prerequisites](docs/build-images.md#aws-verification-limits) first.
+Validation is local. Building provisions AWS resources and can incur charges.
 
 ```bash
 bakex validate blueprints/ubuntu/22.04/cis-l1-aws.yaml   # schema-check (exit 0/1, --json available)
@@ -167,9 +184,9 @@ calls — so it belongs on every pull request that touches a blueprint:
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: invicton/bakex@v0.8.0
+- uses: invicton/bakex@v0.9.0
   with:
-    version: "==0.8.0"
+    version: "==0.9.0"
     blueprints: "blueprints/**/*.yaml"
 ```
 
@@ -179,14 +196,14 @@ rather than only in the log. Outputs — `valid`, `total`, `passed`, `failed`, a
 
 ```yaml
 - id: bakex
-  uses: invicton/bakex@v0.8.0
+  uses: invicton/bakex@v0.9.0
 - run: echo "${{ steps.bakex.outputs.passed }}/${{ steps.bakex.outputs.total }} valid"
 ```
 
 | Input | Default | Purpose |
 |---|---|---|
 | `blueprints` | `blueprints/**/*.yaml` | Paths or globs to check |
-| `version` | latest | Pip specifier suffix, e.g. `==0.8.0` — pin for reproducible CI |
+| `version` | latest | Pip specifier suffix, e.g. `==0.9.0` — pin for reproducible CI |
 | `python-version` | `3.12` | Runner Python (BakeX needs 3.11+) |
 | `working-directory` | `.` | Directory to resolve `blueprints` against |
 | `fail-on-invalid` | `true` | Set `false` to report without failing while adopting BakeX |

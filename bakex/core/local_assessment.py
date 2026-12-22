@@ -28,7 +28,9 @@ def resolve_guest(args):
     release = platform.freedesktop_os_release()
     ubuntu = (release.get("ID"), release.get("VERSION_ID")) == ("ubuntu", "22.04")
     if not ubuntu and not (args.datastream and args.profile):
-        raise ValueError("Automatic profile selection supports Ubuntu 22.04; supply --datastream FILE and --profile ID")
+        raise ValueError(
+            "Automatic profile selection supports Ubuntu 22.04; supply --datastream FILE and --profile ID or use --private for a limited baseline"
+        )
     content = args.datastream or UBUNTU_CONTENT
     profile = args.profile or "cis-l1"
     if ubuntu and profile == "cis-l1":
@@ -104,6 +106,11 @@ def render_pdf(report, path):
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
         "bakex_version": __version__,
     }
+    if report.get("benchmark_profile"):
+        from bakex.core.cis_report import render_cis_pdf
+
+        metadata["pages"] = render_cis_pdf(report, path, metadata)
+        return metadata
     styles = getSampleStyleSheet()
     story = [Paragraph("Assessment summary", styles["Heading1"])]
     fields = [
@@ -112,11 +119,28 @@ def render_pdf(report, path):
         ("Target", report["label"]),
     ]
     offline = report["scope"] == "offline-linux-template"
-    if offline:
+    if report["scope"] == "linux-baseline":
+        support = report["lifecycle"]
+        fields.extend(
+            [
+                ("Scope", "Private Linux baseline"),
+                ("Operating system", report["os"]),
+                ("Lifecycle", f"{support['status']} as of {support['as_of']}"),
+                ("Support window", f"{support['scope']} ending {support['end'] or 'on an unknown date'}"),
+                ("Coverage", report["coverage"]),
+                ("Next step", report["next_step"]),
+            ]
+        )
+    elif offline:
         fields.extend(
             [
                 ("Scope", "Offline template hygiene (read-only)"),
+                ("Guest OS", report["os"]),
+                ("Architecture", report["architecture"]),
+                ("Package format", report["package_format"]),
                 ("Image format", report["format"]),
+                ("Source SHA-256", report["source_sha256"] or "Not requested"),
+                ("Coverage", "Three filesystem checks only. Runtime settings and OpenSCAP profiles were not assessed."),
                 ("SSH key filenames", ", ".join(report["key_filenames"]) or "None detected"),
                 ("Populated identity files", ", ".join(report["populated_identity_paths"]) or "None detected"),
             ]
@@ -127,10 +151,12 @@ def render_pdf(report, path):
                 ("Scan completed", report.get("end_time") or "Unavailable in scan evidence"),
                 ("Operating system", report["os"]),
                 ("Profile", report["profile_id"]),
-                ("Content", report["source"]),
+                ("Content", report.get("source", "Saved assessment")),
                 ("Probe privileges", report["privileges"]),
             ]
         )
+    if report["scope"] == "openscap-configuration" and "cis" in report["profile_id"].lower():
+        fields.append(("CIS references", "No matching benchmark mapping. Only XCCDF IDs are shown."))
     fields.extend(
         [
             ("Outcome", report["outcome"]),

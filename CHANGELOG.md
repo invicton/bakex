@@ -12,10 +12,23 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-22
+
+- Add linked contents, a category chart, a numbered CIS index and XCCDF rule details to reports with matching CIS definitions. Render saved XML with `bakex scan --results FILE --pdf`. Preserve original scan times and distinguish individual rule totals from distinct recommendation counts.
+- Add an opt-in private baseline for running Linux guests. It checks release support, three kernel settings and two file modes with a bounded probe. PDF, text and JSON use an anonymous label and relative paths. No raw XML is produced.
+- Check XCCDF evidence before creating an AWS AMI. Apply blueprint control selections and severity thresholds. Stop on missing, incomplete, inconsistent or mismatched results even in report-only mode. AWS builds now require Python 3, OpenSCAP and matching SCAP content on the guest. See the [migration guidance](docs/build-images.md#aws-verification-limits).
+- Include a compact compliance summary in successful AWS build receipts.
+- Restore the Apache License 2.0 text and application appendix in the source tree and distributions.
+- Require `BAKEX_RUN_UI=1` for browser tests and support a dedicated local port and disposable token.
 - Inspect powered-off RAW and standalone QCOW2 Linux templates read-only with
   `bakex scan --image FILE --format raw|qcow2`. The preview checks SSH host
   key filenames, populated machine IDs and saved systemd random seeds.
   It now writes a timestamped PDF alongside the JSON and text reports.
+  Reports include guest OS, architecture and package format (for example,
+  `deb` on Ubuntu and `rpm` on AlmaLinux). Use `--verify-source` to compare
+  the image file’s SHA-256 before and after inspection. BakeX rejects changed
+  disks and ambiguous or non-Linux roots. Templates without an SSH directory
+  can complete the filename check.
   The offline JSON scope changes from `offline-template-ssh-host-keys` to
   `offline-linux-template` to reflect the three checks.
 

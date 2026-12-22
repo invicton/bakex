@@ -25,10 +25,7 @@ until a fix has been released.
 
 Only the latest released version of BakeX receives security fixes.
 
-| Version | Supported |
-| ------- | --------- |
-| 0.6.x   | ✅        |
-| < 0.6   | ❌        |
+See the [latest release](https://github.com/invicton/bakex/releases/latest) for the supported version.
 
 ## Deployment Notes
 

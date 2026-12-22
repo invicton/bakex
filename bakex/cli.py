@@ -40,11 +40,26 @@ from bakex import __version__
 _ALIASES = {"bake": "build", "proof": "validate", "pantry": "blueprints"}
 
 
-def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+_PRIVATE_OPTIONS = ("--private", "--production-safe")
+
+
+class _ScanParser(argparse.ArgumentParser):
+    """Avoid echoing raw values from invalid private invocations."""
+
+    private_errors = False
+
+    def error(self, message):
+        if self.private_errors:
+            self.exit(2, "bakex scan: invalid private scan options. See bakex scan --help.\n")
+        super().error(message)
+
+
+def _build_parser(*, private_errors: bool = False) -> argparse.ArgumentParser:
+    parser = _ScanParser(
         prog="bakex",
         description="BakeX — bake a hardened, CIS/STIG-benchmarked golden image from a YAML blueprint.",
     )
+    parser.private_errors = private_errors
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 
     p_serve = sub.add_parser("serve", help="Run the BakeX web app + API")
@@ -79,19 +94,31 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Emit machine-readable JSON results (for CI / agents)",
     )
 
-    scan = sub.add_parser("scan", help="Assess this Linux system, a saved image, or OpenSCAP results")
+    scan = sub.add_parser(
+        "scan", allow_abbrev=False, help="Assess this Linux system, a saved image, or OpenSCAP results"
+    )
+    scan.private_errors = private_errors
     target = scan.add_mutually_exclusive_group(required=True)
     target.add_argument("target", nargs="?", choices=["local"], help="Assess this Linux guest and save a PDF")
+    scan.add_argument("--private", action="store_true", help="Run only the private Linux baseline (local, no XML)")
+    scan.add_argument(
+        "--production-safe", action="store_true", help="Use the resource-limited private baseline (implies --private)"
+    )
     scan.add_argument("--datastream", type=Path, help="SCAP content for the local target")
-    scan.add_argument("--label", help="Display name for local or offline image assessments")
-    scan.add_argument("--output", type=Path, help="Exact PDF path for local or offline image assessments")
-    scan.add_argument("--pdf", action="store_true", help="Write a PDF (default for scan local or --image)")
+    scan.add_argument("--label", help="Display name for local, saved XML or offline image assessments")
+    scan.add_argument("--output", type=Path, help="Exact PDF path for local, saved XML or offline image assessments")
+    scan.add_argument(
+        "--pdf", action="store_true", help="Write a PDF from --results XML (automatic for scan local or --image)"
+    )
     scan.add_argument("--privilege", choices=["ask", "never", "require"], help="Local probe elevation policy")
     scan.add_argument("--non-interactive", action="store_true", help="Disable prompts")
     target.add_argument("--local", type=Path, metavar="DATASTREAM", help="Run OpenSCAP on this machine")
     target.add_argument("--results", type=Path, metavar="XML", help="Read one saved ARF or XCCDF assessment")
     target.add_argument("--image", type=Path, help="Inspect a standalone Linux template read-only")
     scan.add_argument("--format", choices=["raw", "qcow2"], help="Required disk format for --image")
+    scan.add_argument(
+        "--verify-source", action="store_true", help="Compare source SHA-256 before and after --image inspection"
+    )
     target.add_argument("--archive", type=Path, metavar="TAR", help="Check the final user in a Docker image archive")
     scan.add_argument("--profile", help="XCCDF profile ID for --local")
     scan.add_argument("--output-dir", type=Path, default=None, help="Parent for per-run reports (default data/scans)")
@@ -291,6 +318,12 @@ def _cmd_build(args: argparse.Namespace) -> int:
             record.update(status=job.status.value, error=job.error)
             if job.result:
                 record.update(artifact_id=job.result.artifact_id, artifact_type=job.result.artifact_type)
+                if (
+                    profile.target.provider == "aws"
+                    and isinstance(job.result.metadata, dict)
+                    and "compliance" in job.result.metadata
+                ):
+                    record["compliance"] = job.result.metadata["compliance"]
             if not args.as_json:
                 for line in job.log:
                     print(line)
@@ -317,7 +350,9 @@ def _cmd_build(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = _build_parser()
+    argv = sys.argv[1:] if argv is None else argv
+    private_errors = any(item.partition("=")[0] in _PRIVATE_OPTIONS for item in argv)
+    parser = _build_parser(private_errors=private_errors)
     args = parser.parse_args(argv)
 
     # argparse reports the spelling the user typed, so `bakex bake` arrives as

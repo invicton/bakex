@@ -411,6 +411,16 @@ uv run pytest tests/test_blueprint.py -v
 uv run pytest --cov=bakex --cov-report=term-missing
 ```
 
+For offline AWS build tests, follow the [mocked EC2 and SSM guide](docs/build-images.md#aws-verification-limits).
+The [disk smoke tests](docs/scan-first.md#reproduce-the-disk-smoke-test) require a local guestfish appliance.
+
+Browser tests run only when `BAKEX_RUN_UI=1`. Point them at a disposable local
+test server. Set `BAKEX_UI_PORT` to its loopback port (default 8001) and
+`BAKEX_UI_TOKEN` to that server's temporary admin token. Keep the token out
+of command history and logs. Run `uv run playwright install chromium`, then
+`BAKEX_RUN_UI=1 uv run pytest tests/ui`. Live cloud tests remain separately
+opt-in and may incur charges.
+
 New provider plugins should include at least:
 - A `test_connection` smoke test using mocked API responses
 - A `execute_build` test validating parameter handling
