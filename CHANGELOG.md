@@ -12,6 +12,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Show scan duration in PDF, JSON and text summaries for PDF scans. Opt in to recorded guest addresses with `--include-target-ip` for local or saved guest assessments. Private and offline scans reject this option.
+
 - Preview read-only CIS Level 1 Server scans for Ubuntu 22.04 and AlmaLinux 9 RAW and QCOW2 disks with `--profile cis-l1`. Save native OpenSCAP XML and linked PDF, JSON and text evidence. Mark offline coverage incomplete even when replaying a chroot assessment. The default image scan still checks three template hygiene rules.
 
 ## [0.9.0] — 2026-12-22

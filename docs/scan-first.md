@@ -135,6 +135,21 @@ bakex scan --local "$DATASTREAM" \
 
 The scan evaluates the system where the command runs. Inside a container it sees that container. Some rules need elevated read access. Check error, unknown, and notchecked counts before trusting a clean result. A live scan also saves the native results-arf.xml and report.html. It applies no remediation. If you already have one OpenSCAP ARF or XCCDF assessment, use `bakex scan --results /path/to/scan.xml` to read it.
 
+### Scan duration and target IP
+
+This source preview adds **Scan duration** to the first page of each scan PDF. OpenSCAP timing comes from the original XCCDF start and end timestamps, including when you replay XML. It excludes VM boot, disk mounting and PDF generation. Missing, incompatible or reversed timestamps give `Unavailable`. For private baselines and three-check template inspections, BakeX measures elapsed probe time directly.
+
+To include **Target VM IP** in the PDF, JSON and text summaries for an internal assessment, opt in explicitly.
+
+```sh
+bakex scan local --include-target-ip --output guest-review.pdf
+bakex scan --results assessment.xml --pdf --include-target-ip --output saved-review.pdf
+```
+
+BakeX uses the first usable IPv4 address recorded in the selected XCCDF result, falling back to IPv6. A guest with multiple interfaces may have a different management address. Loopback, link-local, multicast and unspecified addresses are skipped. If no usable address was recorded, the field reads `Unavailable`. BakeX never substitutes an address from the machine rendering the PDF.
+
+Omit the flag when sharing a report. The flag is rejected for private or production-safe scans and offline images, including saved chroot assessments. Native XML may already contain addresses, and labels, paths and hostnames can identify a system. Review all artifacts before sharing.
+
 ## Check a Linux container image
 
 Use a single-platform local image, such as one you already built. Export it with Docker and check its final runtime configuration:

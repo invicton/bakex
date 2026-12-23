@@ -35,6 +35,8 @@ For RAW disks, use `--format raw`. The [offline guide](docs/scan-first.md#offlin
 
 **Source preview only.** This checkout adds [offline CIS Level 1 Server scans](docs/scan-first.md#offline-cis-preview) for Ubuntu 22.04 and AlmaLinux 9. With the additional scanner tools and matching content installed, add `--profile cis-l1` to the image command. The PDF lists failed rules by category and links CIS numbers to evidence. Runtime checks still need a running guest, so strict mode always blocks approval. The 0.9.0 release supports the three template checks above.
 
+**Guest report preview.** PDFs show scan duration. To include a VM address recorded by OpenSCAP, run `bakex scan local --include-target-ip` from this checkout after installation. The address is hidden by default. [Guest report options and privacy](docs/scan-first.md#scan-duration-and-target-ip).
+
 **Want to help without a VM?** [Review the sample PDF](https://github.com/invicton/bakex/issues/127) or [try the quick start](#quick-start). A single observation is welcome. [Find a contribution that fits](#contributing).
 
 ## Why BakeX

@@ -11,10 +11,12 @@ import re
 import sys
 import tarfile
 import tempfile
+import time
 import uuid
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from bakex.core.scan_metadata import assessment_seconds, format_duration
 from bakex.openscap.image_config import has_nonroot_identity, read_runtime_identity
 from bakex.openscap.parser import parse_arf
 from bakex.openscap.scanner import ScanError, scan_local_datastream
@@ -44,8 +46,8 @@ def _archive_report(path: Path) -> dict:
     }
 
 
-def _os_report(path: Path, datastream: Path | None = None) -> dict:
-    report = parse_arf(path, require_single=True)
+def _os_report(path: Path, datastream: Path | None = None, *, include_target_ip: bool = False) -> dict:
+    report = parse_arf(path, require_single=True, include_target_ip=include_target_ip)
     if not report["rules"] or any(not rule["id"] for rule in report["rules"]):
         raise ValueError("Expected XCCDF rule results with rule IDs.")
     if report["score"] is not None and not math.isfinite(report["score"]):
@@ -72,6 +74,10 @@ def _os_report(path: Path, datastream: Path | None = None) -> dict:
 
 def _text(report: dict) -> str:
     lines = [f"BakeX scan — {report['outcome']} ({report['scope']})"]
+    if "scan_duration_seconds" in report:
+        lines.append(f"Scan duration: {format_duration(report['scan_duration_seconds'])}")
+    if "target_ip" in report:
+        lines.append(f"Target VM IP: {report['target_ip'] or 'Unavailable'}")
     if report["scope"] in {"offline-linux-template", "offline-cis"}:
         lines.append(f"Guest: {report['os']} ({report['architecture']}, {report['format']})")
         lines.append(f"Package format: {report['package_format']}")
@@ -116,12 +122,13 @@ def scan_command(args: argparse.Namespace) -> int:
             or args.output is not None
             or args.format
             or args.verify_source
+            or args.include_target_ip
             or args.privilege not in (None, "never")
             or (args.label is not None and not re.fullmatch(r"vm-[0-9]{2,4}", args.label))
         ):
             error = (
                 "Private scans require scan local. Use --output-dir, optional --label vm-01 "
-                "and no profile, datastream, elevation or custom PDF path."
+                "and no profile, datastream, elevation, target IP or custom PDF path."
             )
         else:
             try:
@@ -152,6 +159,8 @@ def _scan(args: argparse.Namespace, *, private: bool) -> int:
         raise ValueError("--verify-source requires --image")
     guest = args.target == "local"
     replay = args.results is not None and args.pdf
+    if args.include_target_ip and not (guest or replay):
+        raise ValueError("--include-target-ip requires scan local or --results XML --pdf")
     with_pdf = guest or args.image is not None or replay
     if with_pdf:
         from bakex.core.local_assessment import elevate_probe, render_pdf, report_stem, resolve_guest
@@ -189,6 +198,7 @@ def _scan(args: argparse.Namespace, *, private: bool) -> int:
     destination = parent / str(uuid.uuid4())
     with tempfile.TemporaryDirectory(prefix=".scan-", dir=parent) as tmp:
         staging = Path(tmp)
+        started = time.monotonic()
         if private:
             from bakex.core.linux_baseline import run_probe
 
@@ -211,7 +221,12 @@ def _scan(args: argparse.Namespace, *, private: bool) -> int:
                 if args.local
                 else args.results
             )
-            report = _os_report(xml, args.local)
+            report = _os_report(xml, args.local, include_target_ip=args.include_target_ip)
+        if with_pdf:
+            if report["scope"] in {"linux-baseline", "offline-linux-template"}:
+                report["scan_duration_seconds"] = round(time.monotonic() - started, 6)
+            else:
+                report["scan_duration_seconds"] = assessment_seconds(report["start_time"], report["end_time"])
         counts = report["counts"]
         incomplete = (
             report.get("offline", False)

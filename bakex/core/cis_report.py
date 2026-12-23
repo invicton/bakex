@@ -12,6 +12,7 @@ from reportlab.lib.utils import simpleSplit
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen.canvas import Canvas
 
+from bakex.core.scan_metadata import format_duration
 from bakex.openscap.benchmark import number_key
 
 W, H = A4
@@ -155,6 +156,7 @@ class _Report:
                         ("System", data["os"]),
                         ("Benchmark", "v" + profile["version"] if profile["version"] else "Version unavailable"),
                         ("Content", (profile["content_version"] or "Unknown") + " / " + profile["source"]),
+                        ("Scan duration", format_duration(data.get("scan_duration_seconds"))),
                     ],
                 ),
                 (
@@ -170,13 +172,15 @@ class _Report:
                         )
                         if self.offline
                         else ("Probe privileges", data["privileges"]),
-                    ],
+                    ]
+                    + ([("Target VM IP", data["target_ip"] or "Unavailable")] if "target_ip" in data else []),
                 ),
             ):
                 for i, (label, value) in enumerate(items):
-                    self.text(x, 157 + i * 17, label, 9, MUTED)
+                    y = 151 + i * 15
+                    self.text(x, y, label, 9, MUTED)
                     inset = 79 if x == M else 85
-                    self.text(x + inset, 157 + i * 17, value, 9, NAVY, True, limit=width - inset)
+                    self.text(x + inset, y, value, 9, NAVY, True, limit=width - inset)
             for i, (label, value, color) in enumerate(
                 (
                     ("PASSED", counts["pass"], GREEN),

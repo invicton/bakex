@@ -17,6 +17,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate
 
 from bakex import __version__
+from bakex.core.scan_metadata import format_duration
 
 UBUNTU_CONTENT = Path("/usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml")
 UBUNTU_PROFILE = "xccdf_org.ssgproject.content_profile_cis_level1_server"
@@ -119,7 +120,10 @@ def render_pdf(report, path):
         ("Report generated (UTC)", metadata["generated_at"]),
         ("Rendered by", f"BakeX {metadata['bakex_version']}"),
         ("Target", report["label"]),
+        ("Scan duration", format_duration(report.get("scan_duration_seconds"))),
     ]
+    if "target_ip" in report:
+        fields.append(("Target VM IP", report["target_ip"] or "Unavailable"))
     offline = report["scope"] == "offline-linux-template"
     if report["scope"] == "linux-baseline":
         support = report["lifecycle"]

@@ -128,6 +128,7 @@ def test_private_artifacts(guest, tmp_path, capsys, monkeypatch, options):
     data = json.loads(stdout)
     assert not stderr
     assert data["counts"] == {"pass": 5, "fail": 1}
+    assert data["scan_duration_seconds"] >= 0 and "target_ip" not in data
     assert data["lifecycle"]["status"] == "eol" and data["os"] == "Ubuntu 22.10"
     assert data["outcome"] == "findings" and not data["incomplete"]
     assert not {"source", "privileges", "hostname"} & data.keys()

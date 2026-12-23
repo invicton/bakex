@@ -105,6 +105,11 @@ def _build_parser(*, private_errors: bool = False) -> argparse.ArgumentParser:
         "--production-safe", action="store_true", help="Use the resource-limited private baseline (implies --private)"
     )
     scan.add_argument("--datastream", type=Path, help="Local SCAP content for scan local or --image --profile cis-l1")
+    scan.add_argument(
+        "--include-target-ip",
+        action="store_true",
+        help="Show the recorded VM IP in scan local or --results --pdf reports (off by default)",
+    )
     scan.add_argument("--label", help="Display name for local, saved XML or offline image assessments")
     scan.add_argument("--output", type=Path, help="Exact PDF path for local, saved XML or offline image assessments")
     scan.add_argument(
