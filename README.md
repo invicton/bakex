@@ -47,44 +47,14 @@ Open the path in `pdf`. Follow a failed CIS number to its rule, then check the s
 
 ## Why BakeX
 
-Hardened image builds are usually manual, non-reproducible, and audited in a
-scramble: someone runs a checklist against a VM, someone else screenshots the
-scanner output, and six months later nobody can say why a rule was disabled.
-BakeX collapses that into one version-controlled YAML file — the blueprint —
-so teams can review hardening settings and repeat builds. Scan coverage and
-export controls depend on the provider. In 0.10.0 BakeX checks OpenSCAP evidence
-before creating an AWS AMI. Review the build receipt for the chosen policy
-and any findings it allowed.
-See [AWS verification limits](docs/build-images.md#aws-verification-limits).
+A BakeX blueprint records the OS, hardening profile and justified exceptions in version-controlled YAML. Review a change once, then use the same recipe to rebuild a replacement image.
 
 ## How It Works
 
-```
-HardeningBlueprint (YAML)  ──or──  5-Step Guided Wizard
-        │
-        ▼
-  ┌─────────────────────────────────────────────────────┐
-  │  BakeX Engine                                      │
-  │                                                      │
-  │  1. Provision  →  Spin up a temporary VM             │
-  │  2. Harden     →  Apply Ansible-Lockdown CIS/STIG    │
-  │  3. Scan       →  Run OpenSCAP, assert compliance    │
-  │  4. Snapshot   →  Capture as reusable golden image   │
-  │  5. Teardown   →  Remove the ephemeral build VM      │
-  └─────────────────────────────────────────────────────┘
-        │
-        ▼
-  Golden Image  (AMI · GCP Custom Image · Azure Managed Image · Snapshot · qcow2)
-        │
-        ▼
-  ┌─────────────────────────────────────────────────────┐
-  │  Compliance Scanner                                  │
-  │                                                      │
-  │  Scan any image or running VM at any time            │
-  │  A–F grade  ·  SARIF export  ·  Drift analysis       │
-  │  CI/CD pipeline gate  ·  Webhook notifications       │
-  └─────────────────────────────────────────────────────┘
-```
+1. Scan a trusted disk or running guest. Identify the rule IDs that need attention.
+2. Review the corresponding YAML changes and run `bakex validate` before provisioning resources.
+3. Build a disposable image with a supported provider. Review its evidence and any exceptions. [Export checks vary by provider](docs/build-images.md#aws-verification-limits).
+4. Boot a test copy and verify access, applications and the same rule IDs before rollout.
 
 ## Quick Start
 
@@ -109,7 +79,7 @@ Use `bakex scan --local "$DATASTREAM" --profile "$PROFILE_ID"` to assess a Linux
 
 Since BakeX 0.8.0, `bakex scan local` assesses a running Linux guest and saves a hostname-timestamp PDF. See [guest prerequisites and options](docs/scan-first.md#local-guest-pdf).
 
-### Docker Compose (recommended — everything preinstalled)
+### Docker Compose for the web application
 
 ```bash
 git clone https://github.com/invicton/bakex.git
@@ -189,49 +159,7 @@ For hardened qcow2 or raw OS disks, see the [single-command build guide](docs/bu
 
 ## Validate blueprints in CI
 
-Blueprint validation is offline — no cloud credentials, no build instance, no network
-calls — so it belongs on every pull request that touches a blueprint:
-
-```yaml
-- uses: actions/checkout@v7
-- uses: invicton/bakex@v0.10.0
-  with:
-    version: "==0.10.0"
-    blueprints: "blueprints/**/*.yaml"
-```
-
-Invalid blueprints are annotated on the offending file, so they surface in the PR diff
-rather than only in the log. Outputs — `valid`, `total`, `passed`, `failed`, and the full
-`report` JSON — let you gate a later job or post a comment:
-
-```yaml
-- id: bakex
-  uses: invicton/bakex@v0.10.0
-- run: echo "${{ steps.bakex.outputs.passed }}/${{ steps.bakex.outputs.total }} valid"
-```
-
-| Input | Default | Purpose |
-|---|---|---|
-| `blueprints` | `blueprints/**/*.yaml` | Paths or globs to check |
-| `version` | latest | Pip specifier suffix, e.g. `==0.10.0` — pin for reproducible CI |
-| `python-version` | `3.12` | Runner Python (BakeX needs 3.11+) |
-| `working-directory` | `.` | Directory to resolve `blueprints` against |
-| `fail-on-invalid` | `true` | Set `false` to report without failing while adopting BakeX |
-| `install` | `true` | Set `false` when the workflow already put a suitable `bakex` on PATH |
-
-**For supply-chain-conscious repos, pin the SHA rather than a branch or tag** — a branch
-moves with every push and a tag can be repointed, a SHA cannot:
-
-```yaml
-- uses: invicton/bakex@<commit-sha>
-```
-
-Note that `version` pins the *BakeX package* installed by the action, while the `uses:` ref
-pins the *action definition*. Pin both for reproducible CI.
-
-This is the same validation `bakex validate` runs locally, including the cross-field checks
-that a plain JSON Schema cannot express — an OS/provider pair the catalog rejects fails here,
-before a build instance is ever launched.
+Run `bakex validate` on each blueprint change. The [GitHub Action guide](docs/github-action.md) covers version pins, glob patterns, PR annotations and JSON output. Validation needs no cloud account.
 
 ## Features
 
