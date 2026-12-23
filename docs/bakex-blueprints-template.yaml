@@ -195,7 +195,7 @@ compliance:
   benchmark: xccdf_org.ssgproject.content_benchmark_<PLACEHOLDER>
 
   # Full SCAP profile ID.
-  # Example: xccdf_org.ssgproject.content_profile_cis_server_l2
+  # Example: xccdf_org.ssgproject.content_profile_cis
   profile: xccdf_org.ssgproject.content_profile_<PLACEHOLDER>
 
   # Path to the SCAP datastream on the target instance.

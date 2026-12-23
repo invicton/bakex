@@ -123,6 +123,17 @@ bakex scan local --output audit.pdf --label staging-web
 bakex scan local --non-interactive --strict --json
 ```
 
+**AlmaLinux 9 on x86_64** — install the guest OpenSCAP scanner and native datastream. Check that the profile exists. The checkout after 0.10.0 also selects this profile automatically for AlmaLinux 9. With BakeX 0.10.0, pass both flags explicitly.
+
+```bash
+sudo dnf install -y openscap-scanner scap-security-guide
+stream=/usr/share/xml/scap/ssg/content/ssg-almalinux9-ds.xml
+oscap info "$stream" | grep cis_server_l1
+bakex scan local --datastream "$stream" --profile xccdf_org.ssgproject.content_profile_cis_server_l1
+```
+
+Use the [KVM build workflow](build-images.md#build-a-hardened-os-disk) to apply a blueprint to an isolated working disk and compare the baseline with the result after reboot.
+
 Each scan writes a PDF, text, JSON and native XML under a private run directory. The summary records the PDF generation time in UTC and the BakeX renderer version, also available as `report_metadata.generated_at` and `report_metadata.bakex_version` in JSON. The scan completion time comes from the original assessment. These metadata fields are unsigned. Each PDF page carries the BakeX header, page number, and links to GitHub and PyPI. Rule outcomes use both text and color so printed copies remain readable. The PDF defaults to hostname-UTCtimestamp.pdf. With `--output FILE.pdf` the PDF is also available at that exact path; existing files are protected. Interactive users can elevate the OpenSCAP probe with sudo, continue with reduced access, or quit. Machine mode never prompts. Use `--privilege never` to skip elevation or `--privilege require` to require root access. Inspect incomplete rule counts alongside failures. For existing installations the explicit datastream workflow below remains available.
 
 Install the OpenSCAP CLI and obtain a trusted SCAP datastream for that distribution and OS release. Run `oscap info "$DATASTREAM"` to see the profile IDs the file contains. For example, set DATASTREAM to the path of ssg-ubuntu2204-ds.xml on an Ubuntu 22.04 test machine, then run:

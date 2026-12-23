@@ -155,7 +155,7 @@ bakex build examples/images/nonroot-linux/Containerfile --output-dir ./artifacts
   bakex scan --archive "$(jq -er .artifact_id build.json)" --strict
 ```
 
-For hardened qcow2 or raw OS disks, see the [single-command build guide](docs/build-images.md). The desktop app and Kubernetes Job examples are documented there.
+**Source preview after 0.10.0** — the [x86_64 KVM workflow](docs/build-images.md#build-a-hardened-os-disk) takes a baseline, applies a reviewed blueprint, boots the working disk again and compares rule outcomes before export. Try the [Ubuntu 22.04](examples/images/ubuntu-kvm.yaml) or [AlmaLinux 9](examples/images/alma-kvm.yaml) recipe on a disposable worker. Both enforce the gate by default. The guide also covers desktop and Kubernetes builds.
 
 ## Validate blueprints in CI
 
@@ -185,15 +185,18 @@ Run `bakex validate` on each blueprint change. The [GitHub Action guide](docs/gi
 
 ### Operating Systems
 
+These are build catalog mappings. Check the exact datastream and rule applicability
+on your target. [Offline image scanning](docs/scan-first.md) has separate coverage.
+
 | OS | CIS L1 | CIS L2 | STIG | Benchmark ID |
 |---|---|---|---|---|
-| Amazon Linux 2023 | ✓ | ✓ | — | `AMAZON_LINUX_2023` |
-| Ubuntu 22.04 LTS | ✓ | ✓ | — | `UBUNTU2204` |
-| Ubuntu 24.04 LTS | ✓ | ✓ | — | `UBUNTU2404` |
+| Amazon Linux 2023 | ✓ | ✓ | — | `AL-2023` |
+| Ubuntu 22.04 LTS | ✓ | ✓ | — | `UBUNTU_22-04` |
+| Ubuntu 24.04 LTS | ✓ | ✓ | — | `UBUNTU_24-04` |
 | Rocky Linux 9 | ✓ | ✓ | ✓ | `RHEL-9` |
 | RHEL 9 | ✓ | ✓ | ✓ | `RHEL-9` |
-| AlmaLinux 9 | ✓ | ✓ | — | `RHEL-9` |
-| Debian 12 | ✓ | ✓ | — | `DEBIAN12` |
+| AlmaLinux 9 | ✓ | ✓ | — | `ALMALINUX-9` (KVM), `RHEL-9` (other catalog mappings) |
+| Debian 12 | ✓ | ✓ | — | `DEBIAN-12` |
 
 ### Providers
 
@@ -243,6 +246,7 @@ Choose one way to help. No cloud account is required.
 | A PDF reader | [Review the Ubuntu report in #127](https://github.com/invicton/bakex/issues/127). Which page helped you decide what to fix first? |
 | Python 3.11+ | Try the [quick start](#quick-start) yourself or with an AI assistant. [Share first-run feedback](https://github.com/invicton/bakex/issues/new?template=first_run.yml), including successful runs. |
 | A powered-off test image | [Try one RAW or QCOW2 scan in #133](https://github.com/invicton/bakex/issues/133). Tell us whether the reports agree. |
+| YAML experience | [Propose a new OS in #141](https://github.com/invicton/bakex/issues/141) or [check a community blueprint against the catalog](blueprints/CONTRIBUTING.md#step-6--validate-locally). |
 | Time for a PR | Browse [good first issues](https://github.com/invicton/bakex/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [help wanted](https://github.com/invicton/bakex/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). Comment with the part you want to tackle and follow the [contributor guide](CONTRIBUTING.md). |
 
 Reply on the matching issue when one exists. Share the version, OS, exit code and a sanitized observation. Keep reports, logs, identifiers and credentials private. Follow the [Code of Conduct](CODE_OF_CONDUCT.md) and [report vulnerabilities privately](SECURITY.md).

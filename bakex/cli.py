@@ -126,7 +126,7 @@ def _build_parser(*, private_errors: bool = False) -> argparse.ArgumentParser:
     )
     target.add_argument("--archive", type=Path, metavar="TAR", help="Check the final user in a Docker image archive")
     scan.add_argument(
-        "--profile", help="XCCDF profile ID for --local, or cis-l1 for offline Ubuntu 22.04 / AlmaLinux 9"
+        "--profile", help="XCCDF profile ID for --local, or cis-l1 for local/offline Ubuntu 22.04 / AlmaLinux 9"
     )
     scan.add_argument("--output-dir", type=Path, default=None, help="Parent for per-run reports (default data/scans)")
     scan.add_argument("--json", action="store_true", help="Print the complete JSON report")
@@ -326,7 +326,7 @@ def _cmd_build(args: argparse.Namespace) -> int:
             if job.result:
                 record.update(artifact_id=job.result.artifact_id, artifact_type=job.result.artifact_type)
                 if (
-                    profile.target.provider == "aws"
+                    profile.target.provider in {"aws", "kvm"}
                     and isinstance(job.result.metadata, dict)
                     and "compliance" in job.result.metadata
                 ):
