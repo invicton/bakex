@@ -10,7 +10,7 @@ Look for one passing rule and one high-severity failure about SSH empty password
 
 ### Why zero failures can still be incomplete
 
-From the checkout, try this synthetic assessment.
+From a checkout containing this example, with BakeX 0.9.0 or later installed, run the following command from the repository root.
 
 ```sh
 bakex scan --results tests/providers/fixtures/aws/incomplete.xml --strict --json
