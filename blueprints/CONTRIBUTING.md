@@ -10,7 +10,7 @@ Check the [OS catalog](../bakex/core/os_catalog.py) for the exact OS, provider, 
 SCAP content and remediation role. Check the official image source and verify rule
 applicability on an isolated guest before describing a build as verified.
 
-As of 23 December 2026, BakeX 0.10.0 has catalog entries for Ubuntu 24.04, Rocky 9
+BakeX 0.11.0 has catalog entries for Ubuntu 24.04, Rocky 9
 and AlmaLinux 9. For Ubuntu 26.04, Rocky 10, AlmaLinux 10 or another uncatalogued OS,
 [propose a target in #141](https://github.com/invicton/bakex/issues/141) before indexing it.
 Include public image and checksum references, architecture and any profile or role evidence.

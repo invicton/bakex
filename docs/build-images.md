@@ -21,11 +21,11 @@ The result contains an `artifact_id` path. Run `docker load --input <artifact_id
 
 ## Build a hardened OS disk
 
-**Source checkout preview for x86_64.** Use this checkout in a Python 3.11+ environment. The AlmaLinux KVM recipe and two-scan workflow are newer than BakeX 0.10.0. They operate on a temporary copy of a disk. Running `bakex scan local` alone never applies these changes to a live system.
+**BakeX 0.11.0 preview for x86_64.** Use the v0.11.0 checkout in a Python 3.11+ environment. The KVM worker operates on a temporary copy of a disk. Running `bakex scan local` alone never applies these changes to a live system.
 
 On a Linux build host, install QEMU for x86, qemu-img, OpenSSH clients and either cloud-localds or genisoimage. Enable access to /dev/kvm for hardware acceleration. Allow space for the cached base, working overlay, reports and exported disk. Guest package repositories and Ansible Galaxy need outbound access. Use trusted images, recipes and a dedicated worker.
 
-Choose one recipe. Both have the compliance gate enabled.
+Choose one recipe. Both have the compliance gate enabled. Both test guests retained blocking findings after hardening. Expect exit 1 when the gate blocks export. Open the comparison file in the error message and review the remaining rules before changing the policy. A successful validation checks the YAML only.
 
 | Recipe | Guest | CIS Level 1 Server profile suffix |
 |---|---|---|

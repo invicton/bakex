@@ -12,6 +12,10 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-12-24
+
+The [x86_64 KVM preview](docs/build-images.md#build-a-hardened-os-disk) covers Ubuntu 22.04 and AlmaLinux 9. Both retained blocking findings in local tests. Review the per-rule changes before deploying an image. The example blueprints keep enforcement enabled.
+
 - Add an x86_64 AlmaLinux 9 KVM example and native AlmaLinux 9 profile selection for local scans. Compare guest evidence before hardening and after a verified cold boot. Save per-rule changes and block incomplete enforced builds.
 - Correct Ubuntu 22.04 and RHEL 9 role tier variables, reject nonzero hardening exits and check downloaded base images before use. Require x86_64 or amd64 on the built-in KVM and AWS paths.
 - Remove SSH host keys and the saved systemd random seed before exporting KVM templates. Avoid creating empty shell history files during image cleanup. Restrict the build SSH port to loopback.

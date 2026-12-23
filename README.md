@@ -21,12 +21,12 @@
 
 The demo reads a sample assessment with one failed SSH rule, then inspects a report-only Ubuntu KVM export. [Reproduce the scan](docs/scan-first.md) or [build a disk](docs/build-images.md).
 
-## Scan a Linux image with BakeX 0.10.0
+## Scan a Linux image with BakeX 0.11.0
 
 Use an activated Python 3.11+ virtual environment on Linux with `guestfish` and `qemu-img`. Choose a trusted, powered-off standalone image and replace the filename below.
 
 ```sh
-python -m pip install 'bakex==0.10.0'
+python -m pip install 'bakex==0.11.0'
 bakex version
 bakex scan --image ubuntu.qcow2 --format qcow2 --verify-source --strict --json
 ```
@@ -41,7 +41,7 @@ bakex scan --image ubuntu.qcow2 --format qcow2 --profile cis-l1 --verify-source 
 
 Open the path in `pdf`. Follow a failed CIS number to its rule, then check the same rule inside a running guest. Offline coverage is always incomplete, so `--strict` returns 1 for every completed offline CIS assessment.
 
-**Guest reports in 0.10.0.** PDFs show scan duration. To include a VM address recorded by OpenSCAP, run `bakex scan local --include-target-ip` inside the guest. Private scans and offline images reject this option. The address is hidden by default. [Guest report options and privacy](docs/scan-first.md#scan-duration-and-target-ip).
+**Guest reports in 0.11.0.** PDFs show scan duration. To include a VM address recorded by OpenSCAP, run `bakex scan local --include-target-ip` inside the guest. Private scans and offline images reject this option. The address is hidden by default. [Guest report options and privacy](docs/scan-first.md#scan-duration-and-target-ip).
 
 **Want to help without a VM?** [Review the sample PDF](https://github.com/invicton/bakex/issues/127) or [try the quick start](#quick-start). A single observation is welcome. [Find a contribution that fits](#contributing).
 
@@ -58,10 +58,10 @@ A BakeX blueprint records the OS, hardening profile and justified exceptions in 
 
 ## Quick Start
 
-**Start with a free PDF.** This example reads three synthetic results from the 0.10.0 source tree. It needs Python 3.11 or later and no VM, OpenSCAP installation or cloud account. [Try a BakeX scan](docs/scan-first.md).
+**Start with a free PDF.** This example reads three synthetic results from the 0.11.0 source tree. It needs Python 3.11 or later and no VM, OpenSCAP installation or cloud account. [Try a BakeX scan](docs/scan-first.md).
 
 ```bash
-git clone --depth 1 --branch v0.10.0 https://github.com/invicton/bakex.git
+git clone --depth 1 --branch v0.11.0 https://github.com/invicton/bakex.git
 cd bakex
 python3 -m venv .venv
 . .venv/bin/activate
@@ -98,7 +98,7 @@ persistent `./data`, `./profiles`, and `./plugins/providers` automatically.
 ### Published image
 
 ```bash
-docker run -p 8000:8000 ghcr.io/invicton/bakex:0.10.0
+docker run -p 8000:8000 ghcr.io/invicton/bakex:0.11.0
 ```
 
 ### PyPI
@@ -112,7 +112,7 @@ bakex serve --port 8000              # or: uvicorn bakex.main:app --port 8000
 
 `bakex version` prints the build; `bakex serve --help` lists options.
 
-For AWS builds, install `python -m pip install ".[aws]"` from this 0.10.0 checkout.
+For AWS builds, install `python -m pip install ".[aws]"` from this 0.11.0 checkout.
 Review [guest prerequisites](docs/build-images.md#aws-verification-limits) first.
 Validation is local. Building provisions AWS resources and can incur charges.
 
@@ -155,7 +155,7 @@ bakex build examples/images/nonroot-linux/Containerfile --output-dir ./artifacts
   bakex scan --archive "$(jq -er .artifact_id build.json)" --strict
 ```
 
-**Source preview after 0.10.0** — the [x86_64 KVM workflow](docs/build-images.md#build-a-hardened-os-disk) takes a baseline, applies a reviewed blueprint, boots the working disk again and compares rule outcomes before export. Try the [Ubuntu 22.04](examples/images/ubuntu-kvm.yaml) or [AlmaLinux 9](examples/images/alma-kvm.yaml) recipe on a disposable worker. Both enforce the gate by default. The guide also covers desktop and Kubernetes builds.
+**KVM preview in 0.11.0** — the [x86_64 KVM workflow](docs/build-images.md#build-a-hardened-os-disk) takes a baseline, applies a reviewed blueprint, boots the working disk again and compares rule outcomes before export. Try the [Ubuntu 22.04](examples/images/ubuntu-kvm.yaml) or [AlmaLinux 9](examples/images/alma-kvm.yaml) recipe on a disposable worker. Both enforce the gate by default. A build with blocking findings exits 1 and keeps the comparison for review without exporting a disk. The guide also covers desktop and Kubernetes builds.
 
 ## Validate blueprints in CI
 

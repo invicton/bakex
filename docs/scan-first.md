@@ -80,7 +80,7 @@ The ordinary OpenSCAP workflow below remains separate and may save identifiers i
 
 ### Local guest PDF
 
-[View the 0.10.0 sample PDF](assets/ubuntu-22.04-sample-assessment.pdf) from an Ubuntu 22.04.5 test VM. The profile ran on December 14, 2026. BakeX 0.10.0 rendered the saved results with a generic label. The original scan took 16 seconds. The target IP is omitted. The 639 saved rule IDs and titles matched the Ubuntu 22.04 datastream in ComplianceAsCode 0.1.81. Page 2 groups 108 failed rules across seven sections. Pages 3–7 index 225 distinct CIS recommendation numbers.
+[View the 0.11.0 sample PDF](assets/ubuntu-22.04-sample-assessment.pdf) from an Ubuntu 22.04.5 test VM. The profile ran on December 14, 2026. BakeX 0.11.0 rendered the saved results with a generic label. The original scan took 16 seconds. The target IP is omitted. The 639 saved rule IDs and titles matched the Ubuntu 22.04 datastream in ComplianceAsCode 0.1.81. Page 2 groups 108 failed rules across seven sections. Pages 3–7 index 225 distinct CIS recommendation numbers.
 
 On a fresh Ubuntu 22.04 x86-64 VM, run these steps **inside the guest**. The stock Python is 3.10; BakeX requires 3.11 or newer. The bootstrap environment installs uv, which supplies a separate Python 3.11 environment. No BakeX checkout or cloud credentials are required.
 
@@ -90,7 +90,7 @@ sudo apt-get install -y libopenscap8 python3-venv curl unzip
 python3 -m venv "$HOME/bakex-bootstrap"
 "$HOME/bakex-bootstrap/bin/pip" install uv
 "$HOME/bakex-bootstrap/bin/uv" venv --python 3.11 "$HOME/bakex-env"
-"$HOME/bakex-bootstrap/bin/uv" pip install --python "$HOME/bakex-env/bin/python" 'bakex==0.10.0'
+"$HOME/bakex-bootstrap/bin/uv" pip install --python "$HOME/bakex-env/bin/python" 'bakex==0.11.0'
 . "$HOME/bakex-env/bin/activate"
 bakex version
 ```
@@ -123,7 +123,7 @@ bakex scan local --output audit.pdf --label staging-web
 bakex scan local --non-interactive --strict --json
 ```
 
-**AlmaLinux 9 on x86_64** — install the guest OpenSCAP scanner and native datastream. Check that the profile exists. The checkout after 0.10.0 also selects this profile automatically for AlmaLinux 9. With BakeX 0.10.0, pass both flags explicitly.
+**AlmaLinux 9 on x86_64** — install the guest OpenSCAP scanner and native datastream. Check that the profile exists. BakeX 0.11.0 selects this profile automatically on AlmaLinux 9. The explicit flags below also work with 0.10.0.
 
 ```bash
 sudo dnf install -y openscap-scanner scap-security-guide
@@ -148,7 +148,7 @@ The scan evaluates the system where the command runs. Inside a container it sees
 
 ### Scan duration and target IP
 
-BakeX 0.10.0 adds **Scan duration** to the first page of each scan PDF. OpenSCAP timing comes from the original XCCDF start and end timestamps, including when you replay XML. It excludes VM boot, disk mounting and PDF generation. Missing, incompatible or reversed timestamps give `Unavailable`. For private baselines and three-check template inspections, BakeX measures elapsed probe time directly.
+BakeX 0.11.0 shows **Scan duration** on the first page of each scan PDF. OpenSCAP timing comes from the original XCCDF start and end timestamps, including when you replay XML. It excludes VM boot, disk mounting and PDF generation. Missing, incompatible or reversed timestamps give `Unavailable`. For private baselines and three-check template inspections, BakeX measures elapsed probe time directly.
 
 To include **Target VM IP** in the PDF, JSON and text summaries for an internal assessment, opt in explicitly.
 
@@ -195,7 +195,7 @@ For automation, add `--json` to print the complete machine-readable report. By d
 
 ## Offline Linux templates
 
-Use BakeX 0.10.0 in an activated virtual environment. Confirm that `bakex version` reports `0.10.0`.
+Use BakeX 0.11.0 in an activated virtual environment. Confirm that `bakex version` reports `0.11.0`.
 
 Install guestfish and qemu-img on Linux. Use a trusted, powered-off standalone disk with one detectable Linux root. Choose its actual disk format explicitly.
 
@@ -241,7 +241,7 @@ Review the image build procedure before changing a template. Check that two fres
 
 ### Offline CIS preview
 
-Install `python -m pip install 'bakex==0.10.0'` in a Python 3.11+ virtual environment on Linux. Check `bakex scan --help` for `cis-l1`. This feature is a preview in 0.10.0.
+Install `python -m pip install 'bakex==0.11.0'` in a Python 3.11+ virtual environment on Linux. Check `bakex scan --help` for `cis-l1`. This feature is a preview in 0.11.0.
 
 Use an isolated Linux test machine with a working libguestfs appliance, `guestfish`, `qemu-img`, `guestmount`, `guestunmount`, FUSE access, `oscap` and `oscap-chroot`. Use a scanner account that can access its own FUSE mount and perform chroot. BakeX never requests sudo in this mode. Use only trusted local SCAP content and a powered-off, standalone lab copy with one Linux root. Keep sensitive data off the test machine.
 
