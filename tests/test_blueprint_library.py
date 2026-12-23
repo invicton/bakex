@@ -61,7 +61,7 @@ def test_mismatched_field_is_identified(field, value):
 
 
 def test_known_but_incompatible_provider():
-    profile = load_profile(LIBRARY / ALMA)
+    profile = load_profile(LIBRARY / ROCKY)
     profile.target.provider = "kvm"
     assert "target.provider" in compatibility_errors(profile)[0]
 
@@ -119,3 +119,39 @@ def test_invalid_index_fails_with_context(tmp_path, capsys, index):
 )
 def test_catalog_matches_ssg_0_1_81_benchmark_ids(os_slug, benchmark):
     assert OS_CATALOG[os_slug]["scap_benchmark"] == f"xccdf_org.ssgproject.content_benchmark_{benchmark}"
+
+
+@pytest.mark.parametrize("name", ["alma", "ubuntu"])
+def test_local_examples_match_catalog_and_architecture(name):
+    profile = load_profile(LIBRARY.parent / "examples/images" / f"{name}-kvm.yaml")
+    assert not compatibility_errors(profile)
+    assert profile.compliance.fail_on_findings
+    for provider in ["aws", "kvm"]:
+        target = profile.target.model_dump()
+        target.update(provider=provider, arch="arm64", output_format=None)
+        with pytest.raises(ValueError, match="target.arch"):
+            type(profile.target).model_validate(target)
+    profile.target.provider = "gcp"
+    profile.target.arch = "arm64"
+    assert "target.arch" in compatibility_errors(profile)[0]
+
+
+def test_alma_kvm_rejects_rhel9_mapping():
+    profile = load_profile(LIBRARY / ALMA)
+    profile.target.provider = "kvm"
+    errors = compatibility_errors(profile)
+    assert any("ALMALINUX-9" in e for e in errors)
+    assert any("ssg-almalinux9" in e for e in errors)
+
+
+def test_alma_wizard_uses_native_benchmark_only_for_kvm():
+    from bakex.api.builder import _build_profile_from_wizard
+
+    for provider in ("aws", "kvm"):
+        profile = _build_profile_from_wizard({"wizard_os": "alma9", "wizard_provider": provider})
+        assert compatibility_errors(profile) == []
+        if provider == "kvm":
+            assert profile.target.base_image == "alma9"
+            assert profile.compliance.benchmark.endswith("_ALMALINUX-9")
+        else:
+            assert profile.compliance.benchmark.endswith("_RHEL-9")

@@ -198,3 +198,19 @@ def test_local_privilege_prompt(monkeypatch, answer):
     else:
         assert local.elevate_probe(args) == (answer == "e")
     assert calls == ([["sudo", "-v"]] if answer == "e" else [])
+
+
+def test_alma_guest_uses_native_content_only_for_major_9(monkeypatch):
+    from argparse import Namespace
+
+    from bakex.core import local_assessment as local
+
+    release = {"ID": "almalinux", "VERSION_ID": "9.9"}
+    monkeypatch.setattr(local.platform, "freedesktop_os_release", lambda: release)
+    monkeypatch.setattr(local, "ALMA_CONTENT", SAMPLE)
+    monkeypatch.setattr(local.shutil, "which", lambda _: "/usr/bin/oscap")
+    args = Namespace(datastream=None, profile=None, label="test")
+    assert local.resolve_guest(args)[:2] == (SAMPLE, "xccdf_org.ssgproject.content_profile_cis_server_l1")
+    release["VERSION_ID"] = "10.3"
+    with pytest.raises(ValueError, match="Automatic profile"):
+        local.resolve_guest(args)

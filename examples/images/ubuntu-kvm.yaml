@@ -5,6 +5,7 @@ metadata:
   version: "1.0"
 target:
   os: ubuntu22.04
+  arch: x86_64
   provider: kvm
   base_image: ubuntu22.04
   output_format: qcow2
@@ -12,7 +13,14 @@ hardening:
   strategy: ansible-galaxy
   role: auto
   profile_tier: cis-l1
+  overrides:
+    # Key-only build account has no sudo password. Keep the CIS check in both scans.
+    - rule_id: ubtu22cis_rule_5_2_4
+      enabled: false
+    # Do not bake a shared bootloader password into a reusable cloud image.
+    - rule_id: ubtu22cis_rule_1_4_1
+      enabled: false
 compliance:
-  benchmark: xccdf_org.ssgproject.content_benchmark_UBUNTU2204
+  benchmark: xccdf_org.ssgproject.content_benchmark_UBUNTU_22-04
   profile: xccdf_org.ssgproject.content_profile_cis_level1_server
   datastream: /usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml

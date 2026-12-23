@@ -331,6 +331,9 @@ def execute_build(params: dict) -> dict:
                                from the blueprint by the BakeX engine; optional)
         os:                   OS identifier used to select the ansible-lockdown role
     """
+    # A pipeline can override the provider after blueprint validation.
+    if params.get("arch", "x86_64") not in ("x86_64", "amd64"):
+        raise ValueError("The AWS provider currently builds x86_64 guests")
     credentials = params.get("credentials", {})
     region = credentials.get("region", "us-east-1")
     subnet_id = credentials.get("subnet_id", "")

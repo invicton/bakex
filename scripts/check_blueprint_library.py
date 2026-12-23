@@ -19,6 +19,8 @@ _STARTER = "generic/hardening-blueprint.yaml"
 
 def compatibility_errors(blueprint: ComplianceProfile) -> list[str]:
     target = blueprint.target
+    if target.arch not in ("x86_64", "amd64"):
+        return [f"target.arch {target.arch!r} is unsupported in the x86_64 library"]
     entry = OS_CATALOG.get(target.os)
     if entry is None:
         return [f"target.os {target.os!r} has no built-in catalog entry"]
@@ -55,6 +57,8 @@ def compatibility_errors(blueprint: ComplianceProfile) -> list[str]:
         "profile": profile,
         "datastream": entry.get("blueprint_datastream", datastream),
     }
+    if target.provider == "kvm":
+        expected.update(entry.get("kvm_scap", {}))
     for field, value in expected.items():
         actual = getattr(blueprint.compliance, field)
         if actual != value:

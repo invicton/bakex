@@ -19,6 +19,8 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate
 from bakex import __version__
 from bakex.core.scan_metadata import format_duration
 
+ALMA_CONTENT = Path("/usr/share/xml/scap/ssg/content/ssg-almalinux9-ds.xml")
+ALMA_PROFILE = "xccdf_org.ssgproject.content_profile_cis_server_l1"
 UBUNTU_CONTENT = Path("/usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml")
 UBUNTU_PROFILE = "xccdf_org.ssgproject.content_profile_cis_level1_server"
 
@@ -28,14 +30,15 @@ def resolve_guest(args):
         raise ValueError("Local guest assessment requires Linux")
     release = platform.freedesktop_os_release()
     ubuntu = (release.get("ID"), release.get("VERSION_ID")) == ("ubuntu", "22.04")
-    if not ubuntu and not (args.datastream and args.profile):
+    alma = release.get("ID") == "almalinux" and release.get("VERSION_ID", "").split(".")[0] == "9"
+    if not (ubuntu or alma) and not (args.datastream and args.profile):
         raise ValueError(
-            "Automatic profile selection supports Ubuntu 22.04; supply --datastream FILE and --profile ID or use --private for a limited baseline"
+            "Automatic profile selection supports Ubuntu 22.04 and AlmaLinux 9. Supply --datastream FILE and --profile ID or use --private for a limited baseline"
         )
-    content = args.datastream or UBUNTU_CONTENT
+    content = args.datastream or (ALMA_CONTENT if alma else UBUNTU_CONTENT)
     profile = args.profile or "cis-l1"
-    if ubuntu and profile == "cis-l1":
-        profile = UBUNTU_PROFILE
+    if (ubuntu or alma) and profile == "cis-l1":
+        profile = ALMA_PROFILE if alma else UBUNTU_PROFILE
     if not content.is_file():
         raise ValueError(f"Missing SCAP content: {content}. Supply a matching --datastream FILE")
     if not shutil.which("oscap"):

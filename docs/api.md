@@ -150,6 +150,19 @@ In the [private Linux baseline](scan-first.md#private-linux-baseline), `bakex sc
 
 For AWS builds in 0.10.0, `bakex build --json` includes a `compliance` object on success. Review its effective `profile`, `benchmark`, result `counts`, `failures` by severity, scanner `exit_code`, XML `sha256`, `fail_on_findings`, `severity_threshold` and `blocking_findings`. A report-only build can have blocking findings. A blocked build exits 1 with no AMI ID. See [AWS verification limits](build-images.md#aws-verification-limits).
 
+### KVM build evidence in the source checkout
+
+The [x86_64 KVM preview](build-images.md#build-a-hardened-os-disk) adds a
+`compliance` object to a successful `bakex build --json` receipt. It contains
+`comparison` (the path to comparison.json), `before` and `after` (counts by
+status), `enforced` (boolean), and `blocking_rules` (count). The comparison
+file includes the actual rule IDs. Treat an unenforced artifact as a lab
+result even when the command exits successfully.
+
+A failed gate returns exit 1, a null artifact ID and the comparison path in
+the error. Look under the output directory for private `before.xml` and
+`scan.xml` evidence. A failure before verification can leave only a baseline.
+
 ## CLI Exit Status Codes
 
 `bakex scan` supports `local`, `--image FILE --format raw|qcow2`, `--local DATASTREAM --profile ID`, `--archive IMAGE.tar`, or `--results REPORT.xml`. Use `--output-dir DIR` for per-run evidence and `--json` for machine output. See the [scan walkthrough](scan-first.md).

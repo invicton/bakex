@@ -155,7 +155,7 @@ bakex build examples/images/nonroot-linux/Containerfile --output-dir ./artifacts
   bakex scan --archive "$(jq -er .artifact_id build.json)" --strict
 ```
 
-For hardened qcow2 or raw OS disks, see the [single-command build guide](docs/build-images.md). The desktop app and Kubernetes Job examples are documented there.
+**Source preview after 0.10.0** — the [x86_64 KVM workflow](docs/build-images.md#build-a-hardened-os-disk) takes a baseline, applies a reviewed blueprint, boots the working disk again and compares rule outcomes before export. Try the [Ubuntu 22.04](examples/images/ubuntu-kvm.yaml) or [AlmaLinux 9](examples/images/alma-kvm.yaml) recipe on a disposable worker. Both enforce the gate by default. The guide also covers desktop and Kubernetes builds.
 
 ## Validate blueprints in CI
 
@@ -195,7 +195,7 @@ on your target. [Offline image scanning](docs/scan-first.md) has separate covera
 | Ubuntu 24.04 LTS | ✓ | ✓ | — | `UBUNTU_24-04` |
 | Rocky Linux 9 | ✓ | ✓ | ✓ | `RHEL-9` |
 | RHEL 9 | ✓ | ✓ | ✓ | `RHEL-9` |
-| AlmaLinux 9 | ✓ | ✓ | — | `RHEL-9` |
+| AlmaLinux 9 | ✓ | ✓ | — | `ALMALINUX-9` (KVM), `RHEL-9` (other catalog mappings) |
 | Debian 12 | ✓ | ✓ | — | `DEBIAN-12` |
 
 ### Providers

@@ -151,9 +151,14 @@ OS_CATALOG: dict[str, dict] = {
     "alma9": {
         "display": "AlmaLinux 9",
         "icon": "🅰️",
-        "providers": ["aws", "gcp", "azure", "digitalocean", "linode", "proxmox"],
+        "providers": ["aws", "gcp", "azure", "digitalocean", "linode", "kvm", "proxmox"],
         "min_root_gb": 20,
+        "kvm_scap": {
+            "benchmark": "xccdf_org.ssgproject.content_benchmark_ALMALINUX-9",
+            "datastream": "/usr/share/xml/scap/ssg/content/ssg-almalinux9-ds.xml",
+        },
         "default_base_image": {
+            "kvm": "alma9",
             "aws": "ami-0f673487d7e5f89ca",  # fallback us-east-1; resolved at build time
             "gcp": "projects/almalinux-cloud/global/images/family/almalinux-9",
             "azure": "alma9",

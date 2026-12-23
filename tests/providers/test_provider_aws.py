@@ -370,6 +370,12 @@ def _success(**changes):
     return {"Status": "Success", "ResponseCode": 0, "StandardOutputContent": json.dumps(receipt)}
 
 
+def test_arm_build_rejected_before_aws_session(aws):
+    with patch.object(aws, "_get_boto_session") as session, pytest.raises(ValueError, match="x86_64"):
+        aws.execute_build({**_BUILD, "arch": "arm64"})
+    session.assert_not_called()
+
+
 @pytest.mark.parametrize("status", ["Success", "Failed", "TimedOut", "Cancelled"])
 def test_execute_build_snapshot_order_and_cleanup(aws, build_clients, status):
     events = build_clients

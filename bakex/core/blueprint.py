@@ -70,6 +70,8 @@ class TargetSpec(BaseModel):
         be a perfectly good third-party plugin. We therefore only object when
         *both* sides are catalogued and the catalog says the pair is invalid.
         """
+        if self.provider in {"kvm", "aws"} and self.arch not in {"x86_64", "amd64"}:
+            raise ValueError(f"target.arch must be x86_64 or amd64 for {self.provider}")
         if self.output_format and self.provider != "kvm":
             raise ValueError("target.output_format applies to KVM disk builds")
         entry = OS_CATALOG.get(self.os)

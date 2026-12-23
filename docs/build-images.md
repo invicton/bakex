@@ -21,15 +21,61 @@ The result contains an `artifact_id` path. Run `docker load --input <artifact_id
 
 ## Build a hardened OS disk
 
-On a Linux host, install QEMU for x86, qemu-img, OpenSSH clients, and either cloud-localds or genisoimage. The guest needs outbound access to its packages, hardening role and scan content. Hardware acceleration requires access to /dev/kvm. Software emulation is slower. The host needs space for the base, working overlay and final disk.
+**Source checkout preview for x86_64.** Use this checkout in a Python 3.11+ environment. The AlmaLinux KVM recipe and two-scan workflow are newer than BakeX 0.10.0. They operate on a temporary copy of a disk. Running `bakex scan local` alone never applies these changes to a live system.
+
+On a Linux build host, install QEMU for x86, qemu-img, OpenSSH clients and either cloud-localds or genisoimage. Enable access to /dev/kvm for hardware acceleration. Allow space for the cached base, working overlay, reports and exported disk. Guest package repositories and Ansible Galaxy need outbound access. Use trusted images, recipes and a dedicated worker.
+
+Choose one recipe. Both have the compliance gate enabled.
+
+| Recipe | Guest | CIS Level 1 Server profile suffix |
+|---|---|---|
+| [ubuntu-kvm.yaml](../examples/images/ubuntu-kvm.yaml) | Ubuntu 22.04, DEB | `cis_level1_server` |
+| [alma-kvm.yaml](../examples/images/alma-kvm.yaml) | AlmaLinux 9, RPM | `cis_server_l1` |
 
 ```sh
-bakex build examples/images/ubuntu-kvm.yaml --output-dir ./artifacts --json
+uv sync --locked
+uv run bakex validate examples/images/ubuntu-kvm.yaml examples/images/alma-kvm.yaml
+uv run bakex build examples/images/ubuntu-kvm.yaml --output-dir ./ubuntu-build --json
+# Or run the RPM example
+uv run bakex build examples/images/alma-kvm.yaml --output-dir ./alma-build --json
 ```
 
-The example targets Ubuntu 22.04 and uses the CIS Level 1 Server profile, with enforcement enabled. A failed gate leaves scan.xml for review and returns a failed job. The hardening role and scanner are independent, and applying the role does not guarantee every rule passes. `compliance.severity_threshold` selects the lowest blocking severity. Unknown severity on a failed rule is treated conservatively. An explicitly report-only blueprint uses `compliance.fail_on_findings: false` and can export a disk with findings. Review its XML before promoting that disk.
+### What the KVM worker checks
 
-Set `target.output_format` to `qcow2` or `raw`. The KVM provider boots x86-64 guests and has base download mappings for Ubuntu 22.04, Ubuntu 24.04, and Debian 12. Another Linux distribution requires a compatible cloud-init qcow2 base, SSH user, hardening content and matching scanner profile. Use an absolute path in `target.base_image` for a supplied local image. Verify its provenance yourself. The downloadable OS list describes base-image support, not tested compliance for every combination. The format field applies only to KVM. Cloud-native builds use the selected cloud provider's image format and credentials.
+1. Resolve the x86_64 base. The default Ubuntu recipe uses the Ubuntu 22.04 cloud image. The AlmaLinux recipe pins the [9.9 Generic Cloud image](https://repo.almalinux.org/almalinux/9/cloud/x86_64/images/AlmaLinux-9-GenericCloud-9.9-20261130.x86_64.qcow2) and its SHA-256. For your own image, verify its provenance and set `target.base_image` to an existing path to a compatible cloud-init QCOW2. Set `target.output_format` to `qcow2` or `raw`.
+2. Boot a temporary overlay, check the guest OS and CPU, install OpenSCAP and obtain the matching content. The baseline is taken **after scanner setup**. These runtime scans differ from read-only offline filesystem scans.
+3. Save `before.xml`, apply the declared pre-hardening tasks and Ansible role, power off and boot the same overlay again. Verify the boot ID changed and the datastream digest stayed the same.
+4. Save `scan.xml` and compare the benchmark, profile, inventory and per-rule outcomes. Inspect `comparison.json` for changed rules, the content hash, counts and blockers. Identical totals can hide regressions.
+5. Enforce the configured threshold before export. Clean cloud-init state and the machine ID. Stop the random seed service before deleting its saved seed. Remove SSH host keys and the temporary build key, then require a clean shutdown. A successful build writes the standalone disk, checksum and metadata. A blocked build has no artifact. Earlier failures may leave only partial evidence.
+
+The example roles use the server Level 1 settings for the pinned versions. Both examples leave the password-based sudo change out of remediation because the temporary cloud account uses key-only access. The Ubuntu example also leaves bootloader credentials to the operator. The AlmaLinux example names a dedicated authselect profile. These YAML choices do **not** waive the corresponding scan findings. Review your access policy and bootloader requirements before promoting an image.
+
+### Review a build
+
+Use the per-build directory under your output path. For a completed comparison, replace the example path below with that directory.
+
+```sh
+run=./ubuntu-build/REPLACE_WITH_BUILD_DIRECTORY
+jq '{before, after, enforced, blocking_rules}' "$run/comparison.json"
+# Review regressions separately from newly applicable rules
+jq -r '.changes[] | select(.after == "fail") | [.before, .rule] | @tsv' "$run/comparison.json"
+uv run bakex scan --results "$run/before.xml" --pdf --label baseline --output-dir "$run/reports"
+uv run bakex scan --results "$run/scan.xml" --pdf --label post-boot --output-dir "$run/reports"
+```
+
+Compare individual rules even when the total improves. A rule moving from `pass` to `fail` needs investigation. A rule moving from `notapplicable` to `fail` may reflect a newly installed package or enabled service. The PDFs map rules to numbered controls when the benchmark supplies them. One control can depend on several rules.
+
+The default threshold blocks medium and higher failures and failed rules of unknown severity. Incomplete results such as `notchecked`, `error` and `unknown` also block enforced export. A reviewed lab copy with `compliance.fail_on_findings: false` can export a disk with findings. Keep that disk isolated. This option cannot override a failed hardening process, a wrong profile, an empty assessment or a failed reboot. The final scan describes the running guest before image cleanup. Verify a fresh deployment separately.
+
+For a successful QCOW2 export, use a host with libguestfs and run the following check before booting a disposable copy.
+
+```sh
+uv run bakex scan --image "$run/image.qcow2" --format qcow2 --verify-source --strict --output-dir "$run/template-check"
+```
+
+On Ubuntu 22.04 and AlmaLinux 9 this checks the offline template for SSH host keys, a populated machine ID and a saved random seed. Expect three passes and an unchanged source digest. These checks cover clone hygiene only. Use the guest reports above for CIS results. Boot a copy with fresh cloud-init data and verify that the new access key works and the build key is gone. Run the [local guest scan](scan-first.md) with the same content and profile on the deployed copy. Compare its rule IDs against `scan.xml` to catch changes introduced by cleanup or first boot.
+
+Keep the build directory private. XML, serial logs, comparisons and PDFs may reveal machine details. The AlmaLinux KVM recipe uses the native `ssg-almalinux9-ds.xml` content. Other providers and OS versions need their own tests. Ubuntu 24.04 and Debian 12 have base download mappings. This workflow does not establish Arm support.
 
 ## Run the command inside the BakeX container
 

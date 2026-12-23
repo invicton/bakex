@@ -97,6 +97,8 @@ role, benchmark, profile and datastream with the catalog. Only the generic start
 at `generic/hardening-blueprint.yaml` may use placeholder targets. Each blueprint
 needs a unique name. Keep any existing paired file in `profiles/templates/` identical.
 
+Use `target.arch: x86_64` (or `amd64`) for the current community library. KVM and AWS also check this in the CLI.
+
 For CIS, `role: auto` uses the shared CIS mapping in this check. For STIG, specify
 `role: ansible-lockdown.rhel9_stig` explicitly on Rocky 9 or RHEL 9. The index requires
 a catalogued Galaxy role. Private projects can still use custom strategies and providers.
@@ -267,7 +269,7 @@ and profile IDs with `xccdf_org.ssgproject.content_profile_`.
 | Debian 12 | `DEBIAN-12` | `cis_level1_server` | `cis_level2_server` |
 
 The Rocky 9 library uses `ssg-rhel9-ds.xml` from the fallback archive. Its host scan
-default remains `ssg-rl9-ds.xml`. The AlmaLinux 9 library also uses RHEL 9 content.
+default remains `ssg-rl9-ds.xml`. The AlmaLinux 9 AWS blueprint uses RHEL 9 content. The [AlmaLinux KVM example](../examples/images/alma-kvm.yaml) uses the native `ALMALINUX-9` benchmark and `ssg-almalinux9-ds.xml`.
 A matching ID alone cannot establish applicability on either derivative. Use
 `oscap info <datastream>` and check actual applicable rule counts on a test guest.
 Keep offline image scan coverage separate.

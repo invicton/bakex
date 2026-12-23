@@ -77,9 +77,7 @@ Open **Builder** and choose your path:
   (`"Amazon Linux 2023 on AWS, CIS Level 2, us-east-1, t3.medium"`); the agent
   writes the blueprint, runs the build, and iterates until the grade passes.
 
-BakeX then: provisions a temporary VM → applies the Ansible-Lockdown
-CIS/STIG role → runs OpenSCAP → captures the reusable image → deletes every
-temporary build resource. Watch each stage live in the build log.
+For the [x86_64 KVM preview](build-images.md#build-a-hardened-os-disk) in this checkout, choose an Ubuntu 22.04 or AlmaLinux 9 recipe. The worker saves a baseline scan, applies the role and boots the guest again for verification. Review `comparison.json` and the two XML files even when the policy blocks export. Other providers have different verification capabilities.
 
 ## 5. Scan and export evidence
 

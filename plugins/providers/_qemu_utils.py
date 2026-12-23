@@ -17,6 +17,7 @@ import os
 import shutil
 import socket
 import subprocess
+import tempfile
 import time
 import urllib.request
 from pathlib import Path
@@ -26,6 +27,10 @@ logger = logging.getLogger(__name__)
 # Official generic cloud images per OS identifier, plus the checksum manifest
 # each distro publishes at the same host (verified before first use).
 _BASE_IMAGE_SOURCES: dict[str, dict[str, str]] = {
+    "alma9": {
+        "url": "https://repo.almalinux.org/almalinux/9/cloud/x86_64/images/AlmaLinux-9-GenericCloud-9.9-20261130.x86_64.qcow2",
+        "sha256": "8d1aefbea25472d141055c2aa0a9da383fae2a948d676de8a689b47f74c1ee5b",
+    },
     "ubuntu22.04": {
         "url": "https://cloud-images.ubuntu.com/releases/22.04/release/ubuntu-22.04-server-cloudimg-amd64.img",
         "checksum_url": "https://cloud-images.ubuntu.com/releases/22.04/release/SHA256SUMS",
@@ -62,6 +67,8 @@ def resolve_base_image(base_image: str, os_name: str, cache_dir: Path) -> Path:
         logger.info("Using bring-your-own base image: %s", candidate)
         return candidate
 
+    if base_image and base_image != os_name:
+        raise BaseImageError(f"Base image path does not exist or does not match {os_name}: {base_image}")
     source = _BASE_IMAGE_SOURCES.get(os_name)
     if source is None:
         raise BaseImageError(
@@ -81,29 +88,29 @@ def _download_and_cache(os_name: str, source: dict[str, str], cache_dir: Path) -
     checksum_file = dest.with_suffix(dest.suffix + ".sha256")
 
     if dest.is_file() and checksum_file.is_file():
+        if _sha256_file(dest) != source.get("sha256", checksum_file.read_text().strip()):
+            raise BaseImageError(f"Cached image checksum mismatch: {dest}")
         logger.info("Using cached base image: %s", dest)
         return dest
 
     logger.info("Downloading base image for %s: %s", os_name, source["url"])
-    tmp_dest = dest.with_suffix(dest.suffix + ".part")
-    urllib.request.urlretrieve(source["url"], tmp_dest)  # noqa: S310 — fixed, hardcoded HTTPS URLs only
-
-    expected = _fetch_expected_checksum(source, filename)
-    actual = _sha256_file(tmp_dest)
-    if expected is not None and expected.lower() != actual:
+    expected = source.get("sha256") or _fetch_expected_checksum(source, filename)
+    if not expected:
+        raise BaseImageError(f"Missing publisher checksum for {filename}. Refusing unverified download.")
+    with tempfile.NamedTemporaryFile(dir=os_dir, suffix=".part", delete=False) as tmp:
+        tmp_dest = Path(tmp.name)
+    try:
+        urllib.request.urlretrieve(source["url"], tmp_dest)  # noqa: S310 — fixed HTTPS URLs
+        actual = _sha256_file(tmp_dest)
+        digest = actual
+        if source.get("checksum_kind") == "sha512sums":
+            with tmp_dest.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha512").hexdigest()
+        if expected.lower() != digest:
+            raise BaseImageError(f"Checksum mismatch downloading {source['url']}")
+        tmp_dest.replace(dest)
+    finally:
         tmp_dest.unlink(missing_ok=True)
-        raise BaseImageError(
-            f"Checksum mismatch downloading {source['url']}: expected {expected}, got sha256:{actual}. "
-            "Refusing to use a base image that doesn't match the publisher's checksum."
-        )
-    if expected is None:
-        logger.warning(
-            "Could not verify checksum for %s against %s — proceeding without verification.",
-            filename,
-            source.get("checksum_url"),
-        )
-
-    tmp_dest.rename(dest)
     checksum_file.write_text(f"{actual}\n")
     logger.info("Cached base image %s (sha256:%s)", dest, actual[:16])
     return dest
@@ -113,8 +120,7 @@ def _fetch_expected_checksum(source: dict[str, str], filename: str) -> str | Non
     """Best-effort fetch of the publisher's checksum for *filename*.
 
     Returns None (not an error) if the checksum manifest can't be fetched or
-    parsed — caller logs a warning and proceeds, matching the "detect and
-    warn, don't hard-fail" convention used elsewhere in this codebase.
+    parsed. The caller must refuse a download without a checksum.
     """
     try:
         with urllib.request.urlopen(source["checksum_url"], timeout=30) as resp:  # noqa: S310
@@ -339,7 +345,7 @@ def launch_qemu(
         "-drive",
         f"file={seed_iso_path},if=ide,media=cdrom",
         "-netdev",
-        f"user,id=net0,hostfwd=tcp::{ssh_port}-:22",
+        f"user,id=net0,hostfwd=tcp:127.0.0.1:{ssh_port}-:22",
         "-device",
         "virtio-net-pci,netdev=net0",
         "-serial",
@@ -372,7 +378,6 @@ def terminate_qemu(proc: subprocess.Popen, timeout: int = 30) -> None:
 def wait_for_process_exit(proc: subprocess.Popen, timeout: int = 60) -> bool:
     """Wait for a guest-initiated shutdown to end the QEMU process on its own."""
     try:
-        proc.wait(timeout=timeout)
-        return True
+        return proc.wait(timeout=timeout) == 0
     except subprocess.TimeoutExpired:
         return False

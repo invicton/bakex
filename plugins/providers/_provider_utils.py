@@ -20,6 +20,7 @@ import hashlib
 import json
 import logging
 import os
+import shlex
 import socket
 import subprocess
 import tempfile
@@ -108,14 +109,14 @@ _ROLE_PINNED_VERSION: dict[str, str] = {
 
 # Keys here are the Galaxy role name from _OS_LOCKDOWN_ROLE, upper-cased (see
 # tier_extra_vars below) — NOT the GitHub repo name. The Ansible variable
-# prefixes inside each dict (e.g. "ubuntu22cis_level1") are a separate,
+# prefixes inside each dict (e.g. "ubtu22cis_level_1") are a separate,
 # role-internal convention defined by each role's own defaults/main.yml and
 # are unaffected by the Galaxy package name fix.
 _TIER_VARS_BY_ROLE: dict[str, dict[str, dict]] = {
     "RHEL9_CIS": {
-        "cis-l1": {"rhel9cis_level1": True, "rhel9cis_level2": False},
-        "cis-l2": {"rhel9cis_level1": True, "rhel9cis_level2": True},
-        "stig": {"rhel9cis_level1": True, "rhel9cis_level2": True, "rhel9cis_stig": True},
+        "cis-l1": {"rhel9cis_level_1": True, "rhel9cis_level_2": False},
+        "cis-l2": {"rhel9cis_level_1": True, "rhel9cis_level_2": True},
+        "stig": {"rhel9cis_level_1": True, "rhel9cis_level_2": True, "rhel9cis_stig": True},
         "custom": {},
     },
     "RHEL8_CIS": {
@@ -125,9 +126,9 @@ _TIER_VARS_BY_ROLE: dict[str, dict[str, dict]] = {
         "custom": {},
     },
     "UBUNTU22_CIS": {
-        "cis-l1": {"ubuntu22cis_level1": True, "ubuntu22cis_level2": False},
-        "cis-l2": {"ubuntu22cis_level1": True, "ubuntu22cis_level2": True},
-        "stig": {"ubuntu22cis_level1": True, "ubuntu22cis_level2": True},
+        "cis-l1": {"ubtu22cis_level_1": True, "ubtu22cis_level_2": False},
+        "cis-l2": {"ubtu22cis_level_1": True, "ubtu22cis_level_2": True},
+        "stig": {"ubtu22cis_level_1": True, "ubtu22cis_level_2": True},
         "custom": {},
     },
     "UBUNTU24_CIS": {
@@ -317,7 +318,7 @@ def run_remote_cmd(
 
     Raises:
         RuntimeError: if *check* is True and the exit code is non-zero
-                      (exit code 2 is allowed — oscap exits 2 when findings exist).
+                      OpenSCAP handles findings inside its own command wrapper.
     """
     proc = subprocess.run(
         ["ssh", "-i", str(key_path), "-p", str(port), *_SSH_OPTS, f"{user}@{host}", command],
@@ -325,14 +326,14 @@ def run_remote_cmd(
         text=True,
         timeout=timeout,
     )
-    if check and proc.returncode not in (0, 2):
+    if check and proc.returncode != 0:
         # Many callers redirect the remote command's own stderr into stdout
         # (`... 2>&1`), so the real diagnostic often lands in stdout, not
         # proc.stderr (which only captures ssh's own errors) — include both.
         raise RuntimeError(
             f"Remote command failed (exit {proc.returncode}):\n"
             f"CMD: {command[:300]}\n"
-            f"STDOUT: {proc.stdout[:800]}\n"
+            f"STDOUT: {proc.stdout[-1200:]}\n"
             f"STDERR: {proc.stderr[:800]}"
         )
     return proc.returncode, proc.stdout, proc.stderr
@@ -353,7 +354,7 @@ def install_ansible_on_remote(host: str, user: str, key_path: Path, port: int = 
         "  add-apt-repository --yes --update ppa:ansible/ansible 2>/dev/null || true; "
         "  apt-get install -y ansible; "
         "elif command -v dnf >/dev/null 2>&1; then "
-        "  dnf install -y ansible; "
+        "  dnf install -y ansible || dnf install -y ansible-core; "
         "elif command -v yum >/dev/null 2>&1; then "
         "  yum install -y ansible; "
         "fi"
@@ -423,6 +424,18 @@ def run_hardening_remote(
             bare_name = lockdown_role_for_os(os_name)
             role = f"ansible-lockdown.{bare_name}"
             pinned_version = _ROLE_PINNED_VERSION.get(bare_name)
+
+        if os_name == "alma9" and role == "ansible-lockdown.rhel9_cis":
+            # AppStream supplies ansible-core without the modules used by RHEL9-CIS.
+            run_remote_cmd(
+                host,
+                user,
+                key_path,
+                "sudo ansible-galaxy collection install community.general:8.6.8 "
+                "community.crypto:2.22.3 ansible.posix:1.5.4",
+                timeout=600,
+                port=port,
+            )
 
         # Inject tier variables for this role
         tier_vars = tier_extra_vars(profile_tier, role)
@@ -551,9 +564,9 @@ def cleanup_instance_history_remote(host: str, user: str, key_path: Path, port: 
         "sudo rm -f /var/log/messages /var/log/syslog /var/log/auth.log",
         "sudo journalctl --vacuum-time=1s || true",
         "sudo sh -c 'cat /dev/null > /var/log/wtmp' || true",
-        "cat /dev/null > ~/.bash_history || true",
-        "sudo sh -c 'cat /dev/null > /root/.bash_history' || true",
-        "sudo find /home -name '.bash_history' -exec sh -c 'cat /dev/null > {}' \\;",
+        # Redirecting to a missing history file creates it with the build
+        # account's umask. Only remove existing regular files in this template.
+        "sudo find /root /home -type f -name .bash_history -delete",
     ]
     script = " ; ".join(cmds)
     # Ignore errors during cleanup as different OSs have different paths
@@ -656,9 +669,9 @@ def install_oscap_on_remote(
     script = (
         "if command -v apt-get >/dev/null 2>&1; then "
         "  export DEBIAN_FRONTEND=noninteractive; "
-        f"  apt-get install -y {scanner} 2>&1; "
+        f"  command -v oscap >/dev/null || (apt-get update -q && apt-get install -y {scanner}) 2>&1; "
         "elif command -v dnf >/dev/null 2>&1; then "
-        "  dnf install -y openscap openscap-scanner scap-security-guide 2>&1; "
+        "  command -v oscap >/dev/null || dnf install -y openscap openscap-scanner scap-security-guide 2>&1; "
         "elif command -v yum >/dev/null 2>&1; then "
         "  yum install -y openscap openscap-scanner scap-security-guide 2>&1; "
         "fi"
@@ -669,7 +682,7 @@ def install_oscap_on_remote(
         logger.info("OpenSCAP package install attempted on %s", host)
         return
 
-    rc, _, _ = run_remote_cmd(host, user, key_path, f"test -f {datastream}", check=False, port=port)
+    rc, _, _ = run_remote_cmd(host, user, key_path, f"test -f {shlex.quote(datastream)}", check=False, port=port)
     if rc == 0:
         logger.info("OpenSCAP ready on %s (SCAP content present at %s)", host, datastream)
         return
@@ -692,10 +705,10 @@ def install_oscap_on_remote(
     # string *content* — datastreams are 10MB+ files, not something to read
     # into memory twice) — via a /tmp staging path + sudo mv, since the SSH
     # user typically can't write directly to /usr/share/xml/scap/ssg/content/.
-    run_remote_cmd(host, user, key_path, f"sudo mkdir -p {os.path.dirname(datastream)}", port=port)
-    staging = f"/tmp/bakex-scap-content-{os.path.basename(datastream)}"
+    run_remote_cmd(host, user, key_path, f"sudo mkdir -p {shlex.quote(os.path.dirname(datastream))}", port=port)
+    staging = f"/tmp/bakex-scap-content-{os.urandom(12).hex()}"
     copy_file_to_remote(str(local_content), staging, host, user, key_path, timeout=300, port=port)
-    run_remote_cmd(host, user, key_path, f"sudo mv {staging} {datastream}", timeout=30, port=port)
+    run_remote_cmd(host, user, key_path, f"sudo mv {staging} {shlex.quote(datastream)}", timeout=30, port=port)
     logger.info("OpenSCAP content fallback uploaded to %s on %s", datastream, host)
 
 
