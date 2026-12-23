@@ -17,6 +17,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate
 
 from bakex import __version__
+from bakex.core.scan_metadata import format_duration
 
 UBUNTU_CONTENT = Path("/usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml")
 UBUNTU_PROFILE = "xccdf_org.ssgproject.content_profile_cis_level1_server"
@@ -106,6 +107,8 @@ def render_pdf(report, path):
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
         "bakex_version": __version__,
     }
+    if report.get("offline"):
+        metadata["preview"] = True
     if report.get("benchmark_profile"):
         from bakex.core.cis_report import render_cis_pdf
 
@@ -117,7 +120,10 @@ def render_pdf(report, path):
         ("Report generated (UTC)", metadata["generated_at"]),
         ("Rendered by", f"BakeX {metadata['bakex_version']}"),
         ("Target", report["label"]),
+        ("Scan duration", format_duration(report.get("scan_duration_seconds"))),
     ]
+    if "target_ip" in report:
+        fields.append(("Target VM IP", report["target_ip"] or "Unavailable"))
     offline = report["scope"] == "offline-linux-template"
     if report["scope"] == "linux-baseline":
         support = report["lifecycle"]
@@ -155,6 +161,8 @@ def render_pdf(report, path):
                 ("Probe privileges", report["privileges"]),
             ]
         )
+    if report.get("offline"):
+        fields.append(("Coverage", report["coverage"]))
     if report["scope"] == "openscap-configuration" and "cis" in report["profile_id"].lower():
         fields.append(("CIS references", "No matching benchmark mapping. Only XCCDF IDs are shown."))
     fields.extend(

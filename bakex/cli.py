@@ -104,7 +104,12 @@ def _build_parser(*, private_errors: bool = False) -> argparse.ArgumentParser:
     scan.add_argument(
         "--production-safe", action="store_true", help="Use the resource-limited private baseline (implies --private)"
     )
-    scan.add_argument("--datastream", type=Path, help="SCAP content for the local target")
+    scan.add_argument("--datastream", type=Path, help="Local SCAP content for scan local or --image --profile cis-l1")
+    scan.add_argument(
+        "--include-target-ip",
+        action="store_true",
+        help="Show the recorded VM IP in scan local or --results --pdf reports (off by default)",
+    )
     scan.add_argument("--label", help="Display name for local, saved XML or offline image assessments")
     scan.add_argument("--output", type=Path, help="Exact PDF path for local, saved XML or offline image assessments")
     scan.add_argument(
@@ -120,7 +125,9 @@ def _build_parser(*, private_errors: bool = False) -> argparse.ArgumentParser:
         "--verify-source", action="store_true", help="Compare source SHA-256 before and after --image inspection"
     )
     target.add_argument("--archive", type=Path, metavar="TAR", help="Check the final user in a Docker image archive")
-    scan.add_argument("--profile", help="XCCDF profile ID for --local")
+    scan.add_argument(
+        "--profile", help="XCCDF profile ID for --local, or cis-l1 for offline Ubuntu 22.04 / AlmaLinux 9"
+    )
     scan.add_argument("--output-dir", type=Path, default=None, help="Parent for per-run reports (default data/scans)")
     scan.add_argument("--json", action="store_true", help="Print the complete JSON report")
     scan.add_argument("--strict", action="store_true", help="Exit 1 for findings or incomplete assessments")

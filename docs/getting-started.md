@@ -1,10 +1,10 @@
 # Getting Started
 
-For a first run without cloud credentials, start with the [sample scan](scan-first.md). For a five-page PDF with synthetic checks, try the [CIS example](scan-first.md#cis-reports) in the 0.9.0 checkout. [Open a full Ubuntu lab report](assets/ubuntu-22.04-sample-assessment.pdf) to see the linked index and category breakdown. To build a container archive or a local KVM disk from a recipe, follow the [image build guide](build-images.md). It covers the host CLI, container runner, Kubernetes Jobs, Linux desktop launcher, and JSON receipts for applications.
+For a first run without cloud credentials, start with the [sample scan](scan-first.md). For a five-page PDF with synthetic checks, try the [CIS example](scan-first.md#cis-reports) in the 0.10.0 checkout. [Open a full Ubuntu lab report](assets/ubuntu-22.04-sample-assessment.pdf) to see the linked index and category breakdown. To build a container archive or a local KVM disk from a recipe, follow the [image build guide](build-images.md). It covers the host CLI, container runner, Kubernetes Jobs, Linux desktop launcher, and JSON receipts for applications.
 
-For a running Linux guest without a matching OpenSCAP profile, BakeX 0.9.0 offers a [private six-check baseline](scan-first.md#private-linux-baseline). Start in a disposable guest. The ordinary local scan retains native evidence and can include machine identifiers.
+For a running Linux guest without a matching OpenSCAP profile, BakeX 0.10.0 offers a [private six-check baseline](scan-first.md#private-linux-baseline). Start in a disposable guest. The ordinary local scan retains native evidence and can include machine identifiers.
 
-To check a powered-off RAW or QCOW2 Linux disk without a cloud account, install BakeX 0.9.0 and follow the [offline image guide](scan-first.md#offline-linux-templates).
+To check a powered-off RAW or QCOW2 Linux disk without a cloud account, install BakeX 0.10.0 and follow the [offline image guide](scan-first.md#offline-linux-templates). The default checks reusable template identity. For Ubuntu 22.04 and AlmaLinux 9, the [offline CIS preview](scan-first.md#offline-cis-preview) adds Level 1 Server checks. Confirm runtime settings inside a running guest. See [scan duration and optional IP disclosure](scan-first.md#scan-duration-and-target-ip).
 
 The five steps below walk through a cloud image build with the web application. Review [AWS verification limits](build-images.md#aws-verification-limits) before relying on the result.
 
@@ -19,7 +19,7 @@ docker compose up
 # → http://localhost:8001
 
 # Published image
-docker run -p 8000:8000 ghcr.io/invicton/bakex:0.9.0
+docker run -p 8000:8000 ghcr.io/invicton/bakex:0.10.0
 # → http://localhost:8000
 
 # PyPI (host must provide Ansible + OpenSCAP for real builds)
