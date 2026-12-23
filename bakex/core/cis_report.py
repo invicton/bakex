@@ -78,6 +78,7 @@ def _plan(report):
 class _Report:
     def __init__(self, report, path, metadata):
         self.data = report
+        self.offline = report.get("offline", False)
         self.meta = metadata
         self.pages, self.contents = _plan(report)
         self.chart_page = 1 + ceil(len(self.contents) / TOC_ROWS)
@@ -113,7 +114,8 @@ class _Report:
         self.box(0, 0, W, 48, NAVY)
         self.box(0, 48, W, 3, "#21B2A0")
         self.text(M, 31, "BakeX", 19, "#FFFFFF", True)
-        self.text(R, 29, "CIS  /  LINUX CONFIGURATION ASSESSMENT", 9, "#D4ECEF", True, True)
+        heading = "CIS  /  OFFLINE FILESYSTEM  /  PREVIEW" if self.offline else "CIS  /  LINUX CONFIGURATION ASSESSMENT"
+        self.text(R, 29, heading, 9, "#D4ECEF", True, True)
         self.box(M, H - 48, R - M, 1, "#CFDCE2")
         for x, text, url in (
             (M, "GitHub", "https://github.com/invicton/bakex"),
@@ -121,7 +123,9 @@ class _Report:
         ):
             self.text(x, H - 26, text, 9, TEAL, True)
             c.linkURL(url, (x, 20, x + 36, 38), relative=0, thickness=0)
-        self.text(M + 98, H - 26, "BakeX " + self.meta["bakex_version"], 9, MUTED)
+        self.text(
+            M + 98, H - 26, "BakeX " + self.meta["bakex_version"] + (" (preview)" if self.offline else ""), 9, MUTED
+        )
         if page > 1:
             self.text(R - 110, H - 26, "Back to contents", 9, TEAL, True, True)
             c.linkRect("", "1", (R - 190, 20, R - 108, 39), relative=0, thickness=0)
@@ -159,8 +163,13 @@ class _Report:
                     [
                         ("Scan completed", data.get("end_time") or "Unavailable"),
                         ("Generated (UTC)", self.meta["generated_at"]),
-                        ("Rendered by", "BakeX " + self.meta["bakex_version"]),
-                        ("Probe privileges", data["privileges"]),
+                        ("Rendered by", "BakeX " + self.meta["bakex_version"] + (" (preview)" if self.offline else "")),
+                        (
+                            "Offline scan",
+                            f"{data.get('format', 'saved XML').upper()} / OpenSCAP {data['scanner_version']}",
+                        )
+                        if self.offline
+                        else ("Probe privileges", data["privileges"]),
                     ],
                 ),
             ):
@@ -190,6 +199,8 @@ class _Report:
                 True,
             )
             self.text(R, 312, "Incomplete coverage: " + ("yes" if data["incomplete"] else "no"), 9, MUTED, right=True)
+            if self.offline:
+                self.text(M, 329, data["coverage"], 9, AMBER, True, limit=R - M)
             self.text(M, 352, "Table of contents" + ("  /  continued" if offset else ""), 17, NAVY, True)
             self.text(R, 351, "Select a row to jump to that section", 9, TEAL, right=True)
             self.box(M, 366, R - M, 25, NAVY)
@@ -317,6 +328,11 @@ class _Report:
             M, 726, f"Selected rules without a verified CIS number: {unmapped}", 10, AMBER if unmapped else TEAL, True
         )
         self.text(M, 750, self.data["benchmark_id"], 9, MUTED, limit=R - M)
+        if self.data["scope"] == "offline-cis":
+            self.text(M, 768, "Disk SHA-256", 8, MUTED, True)
+            self.text(M + 80, 768, self.data["source_sha256"] or "Not requested", 8, NAVY)
+            self.text(M, 783, "SCAP SHA-256", 8, MUTED, True)
+            self.text(M + 80, 783, self.data["datastream_sha256"], 8, NAVY)
         c.showPage()
 
     def index(self):

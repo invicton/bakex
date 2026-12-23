@@ -138,6 +138,8 @@ should emit. An alias is exactly equivalent: same arguments, same output, same e
 
 In 0.9.0, `bakex scan --image FILE --format raw|qcow2` checks reusable Linux templates and saves PDF, JSON and text evidence. The scope is `offline-linux-template`. The JSON fields `os`, `architecture` and `package_format` describe the guest. For example, an AlmaLinux disk can have `package_format: rpm` and `format: qcow2`. An undetected package format returns `unknown`. See `key_filenames`, `populated_identity_paths` and `random_seed_present` for findings. With `--verify-source`, `source_sha256` contains the matching before/after file digest. Otherwise it is `null`. Detected source changes return 2 without reports. Exit 0 for completed inspection, 1 for strict-mode findings and 2 for input or inspection errors. [Offline guide](scan-first.md#offline-linux-templates).
 
+The [offline CIS source preview](scan-first.md#offline-cis-preview) adds `--profile cis-l1` and optional `--datastream FILE` to `scan --image FILE --format raw|qcow2`. JSON includes `scope=offline-cis`, `offline=true`, `incomplete=true`, `coverage`, `scanner_version`, `datastream_sha256`, `profile_id` and CIS report fields. The native evidence is `results-arf.xml` in `report_dir`. Replaying XML with a chroot target identifier preserves the offline warning and incomplete status under `scope=openscap-configuration`. A completed offline CIS scan exits 0 in report mode or 1 with `--strict`, even with zero failed rules. Invalid content, unsupported guests, scanner failures and unusable results exit 2.
+
 Since 0.8.0, `bakex scan local` writes a PDF and the usual evidence. JSON output adds `pdf`, `label`, `os`, and `privileges`. See the [local guest options](scan-first.md#local-guest-pdf).
 
 The [CIS report guide](scan-first.md#cis-reports) adds `--pdf` for `scan --results XML`. Use `--output FILE.pdf` or `--output-dir DIR` with this option. For matched CIS profiles, JSON adds `benchmark_profile`, `rules[].control_ids`, `category` on selected rows, `control_results`, `control_counts` and `category_counts`. The original `counts` and strict outcome remain rule-based. The CIS PDF page count is in `report_metadata.pages`. Exit codes remain 0 for success, 1 for strict findings or incomplete evidence, 2 for invalid input or processing errors.
@@ -148,7 +150,7 @@ For AWS builds in 0.9.0, `bakex build --json` includes a `compliance` object on 
 
 ## CLI Exit Status Codes
 
-`bakex scan` supports `--local DATASTREAM --profile ID`, `--archive IMAGE.tar`, or `--results REPORT.xml`. Use `--output-dir DIR` for per-run evidence and `--json` for machine output. See the [scan walkthrough](scan-first.md).
+`bakex scan` supports `local`, `--image FILE --format raw|qcow2`, `--local DATASTREAM --profile ID`, `--archive IMAGE.tar`, or `--results REPORT.xml`. Use `--output-dir DIR` for per-run evidence and `--json` for machine output. See the [scan walkthrough](scan-first.md).
 
 | Scan exit code | Meaning |
 | --- | --- |

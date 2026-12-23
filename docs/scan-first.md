@@ -213,6 +213,32 @@ Exit 2 indicates an inspection or input error, including ambiguous roots, non-Li
 
 Review the image build procedure before changing a template. Check that two fresh clones generate different identities and host keys. See [systemd machine ID semantics](https://www.freedesktop.org/software/systemd/man/249/machine-id.html).
 
+### Offline CIS preview
+
+This feature requires the source checkout. The 0.9.0 release only supports the three template checks for disks. In a fresh Python 3.11+ virtual environment, run `python -m pip install .` from this checkout and confirm that `bakex scan --help` lists `cis-l1`. The preview still uses the base package version.
+
+Use an isolated Linux test machine with a working libguestfs appliance, `guestfish`, `qemu-img`, `guestmount`, `guestunmount`, FUSE access, `oscap` and `oscap-chroot`. Use a scanner account that can access its own FUSE mount and perform chroot. BakeX never requests sudo in this mode. Use only trusted local SCAP content and a powered-off, standalone lab copy with one Linux root. Keep sensitive data off the test machine.
+
+| Guest | Default file under `/usr/share/xml/scap/ssg/content/` | Level 1 Server profile |
+| --- | --- | --- |
+| Ubuntu 22.04 (DEB) | `ssg-ubuntu2204-ds.xml` | `xccdf_org.ssgproject.content_profile_cis_level1_server` |
+| AlmaLinux 9 (RPM) | `ssg-almalinux9-ds.xml` | `xccdf_org.ssgproject.content_profile_cis_server_l1` |
+
+Use `cis-l1` to select the matching profile or pass the full ID in the table. Both guests support both formats. Replace the paths with your own files. Omit `--datastream` to use the default location.
+
+```sh
+bakex scan --image ubuntu-22.04.qcow2 --format qcow2 --profile cis-l1 \
+  --datastream ./ssg-ubuntu2204-ds.xml --verify-source --json
+bakex scan --image alma9.raw --format raw --profile cis-l1 \
+  --datastream ./ssg-almalinux9-ds.xml --verify-source --json
+```
+
+The profile replaces the template checks for this run. BakeX mounts the disk read-only, runs OpenSCAP without requesting remote resources or remediation, then unmounts it. The preview was tested with SCAP Security Guide 0.1.81 and OpenSCAP 1.4.6. It requires a matching benchmark, a single assessment of the mounted target, one result per benchmark rule and at least one pass or failure. Unsupported guests, mismatched content, missing tools and failed scans return 2. There is no fallback to scanning the host.
+
+Open the PDF from `pdf` and follow a failed CIS number to its rule. Compare `counts` (individual XCCDF rules) with `control_counts` (distinct mapped CIS recommendations). Unmapped rules remain visible. Use the rule ID to review the image recipe, rebuild a disposable copy, and compare scans using the same profile and content digest. Keep `results-arf.xml`, JSON, text and PDF private. They can contain paths, identifiers and system details. A label does not redact native evidence.
+
+**Offline coverage is always incomplete.** A stored configuration cannot confirm the running kernel, services or listening sockets. Review unknown and unchecked results separately. Compare rule IDs as well as totals. Two assessments can report the same failure count while flagging different rules. This scan neither establishes compliance nor checks for exploits. A finished report exits 0 by default. With `--strict` it exits 1 even if every measured rule passed. Boot an authorized copy and [scan inside the guest](#local-guest-pdf) with the same content and full profile ID before making an approval decision. Replaying the native XML retains the offline warning when its chroot identifier is present.
+
 ### Reproduce the disk smoke test
 
 On Linux, put the BakeX CLI installed from this checkout or its wheel on your `PATH`. Install pytest, guestfish with a working libguestfs appliance, qemu-img, mkfs.ext4 and pdftotext. Run from the checkout.

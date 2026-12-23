@@ -12,6 +12,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Preview read-only CIS Level 1 Server scans for Ubuntu 22.04 and AlmaLinux 9 RAW and QCOW2 disks with `--profile cis-l1`. Save native OpenSCAP XML and linked PDF, JSON and text evidence. Mark offline coverage incomplete even when replaying a chroot assessment. The default image scan still checks three template hygiene rules.
+
 ## [0.9.0] — 2026-12-22
 
 - Add linked contents, a category chart, a numbered CIS index and XCCDF rule details to reports with matching CIS definitions. Render saved XML with `bakex scan --results FILE --pdf`. Preserve original scan times and distinguish individual rule totals from distinct recommendation counts.

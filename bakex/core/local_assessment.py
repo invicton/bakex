@@ -106,6 +106,8 @@ def render_pdf(report, path):
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
         "bakex_version": __version__,
     }
+    if report.get("offline"):
+        metadata["preview"] = True
     if report.get("benchmark_profile"):
         from bakex.core.cis_report import render_cis_pdf
 
@@ -155,6 +157,8 @@ def render_pdf(report, path):
                 ("Probe privileges", report["privileges"]),
             ]
         )
+    if report.get("offline"):
+        fields.append(("Coverage", report["coverage"]))
     if report["scope"] == "openscap-configuration" and "cis" in report["profile_id"].lower():
         fields.append(("CIS references", "No matching benchmark mapping. Only XCCDF IDs are shown."))
     fields.extend(

@@ -33,6 +33,8 @@ bakex scan --image ubuntu.qcow2 --format qcow2 --verify-source --strict --json
 
 For RAW disks, use `--format raw`. The [offline guide](docs/scan-first.md#offline-linux-templates) covers Ubuntu (DEB) and AlmaLinux (RPM). Review the PDF, JSON and text reports for SSH host key filenames, machine identity and a saved random seed. These three checks do not establish CIS compliance. With `--strict`, findings return 1 and inspection errors return 2. [Share a sanitized test result](https://github.com/invicton/bakex/issues/133).
 
+**Source preview only.** This checkout adds [offline CIS Level 1 Server scans](docs/scan-first.md#offline-cis-preview) for Ubuntu 22.04 and AlmaLinux 9. With the additional scanner tools and matching content installed, add `--profile cis-l1` to the image command. The PDF lists failed rules by category and links CIS numbers to evidence. Runtime checks still need a running guest, so strict mode always blocks approval. The 0.9.0 release supports the three template checks above.
+
 **Want to help without a VM?** [Review the sample PDF](https://github.com/invicton/bakex/issues/127) or [try the quick start](#quick-start). A single observation is welcome. [Find a contribution that fits](#contributing).
 
 ## Why BakeX

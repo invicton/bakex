@@ -24,7 +24,7 @@ RESULT_NOT_APPLICABLE = "notapplicable"
 RESULT_ERROR = "error"
 
 
-def parse_arf(arf_path: Path, *, require_single: bool = False) -> dict:
+def parse_arf(arf_path: Path, *, require_single: bool = False, expected_root: Path | None = None) -> dict:
     """Parse an ARF XML file and return a summary dict.
 
     Returns:
@@ -72,6 +72,15 @@ def parse_arf(arf_path: Path, *, require_single: bool = False) -> dict:
         "rules": rules,
         "counts": counts,
     }
+    facts = test_result.findall("xccdf:target-facts/xccdf:fact", _NS)
+    identifiers = [f.text or "" for f in facts if f.get("name") == "urn:xccdf:fact:identifier"]
+    if expected_root is not None and identifiers != [f"chroot://{expected_root}"]:
+        raise ValueError("OpenSCAP did not identify the expected offline filesystem")
+    if any(identifier.startswith("chroot://") for identifier in identifiers):
+        report["offline"] = True
+        report["scanner_version"] = next(
+            (f.text for f in facts if f.get("name") == "urn:xccdf:fact:scanner:version" and f.text), "unknown"
+        )
     enrich(report, root, result=test_result)
     return report
 

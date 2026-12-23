@@ -5,6 +5,8 @@ import json
 import re
 import subprocess
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -96,7 +98,11 @@ def _inspect_guest(guestfish: list[str]) -> dict:
     }
 
 
-def inspect_template(path: Path, disk_format: str, *, verify_source: bool = False) -> dict:
+@contextmanager
+def inspected_disk(path: Path, disk_format: str, *, verify_source: bool) -> Iterator[dict]:
+    """Keep the source integrity check around all probes, including any offline profile."""
+    if disk_format not in {"raw", "qcow2"}:
+        raise ValueError("Unsupported disk format")
     if not path.is_file():
         raise ValueError("Provide a standalone regular disk image file")
     path = path.resolve()
@@ -115,9 +121,17 @@ def inspect_template(path: Path, disk_format: str, *, verify_source: bool = Fals
     guestfish = ["guestfish", "--ro", f"--format={disk_format}", "-a", filename, "-i"]
     digest = _sha256(path) if verify_source else None
     guest = _inspect_guest(guestfish)
+    yield {"format": disk_format, **guest, "source_sha256": digest}
     if (verify_source and _sha256(path) != digest) or before != _source_state(path):
         raise ValueError("Source image changed during inspection. Retry with a stable offline copy.")
 
+
+def inspect_template(path: Path, disk_format: str, *, verify_source: bool = False) -> dict:
+    with inspected_disk(path, disk_format, verify_source=verify_source) as guest:
+        return _template_report(guest)
+
+
+def _template_report(guest: dict) -> dict:
     rules = [
         {
             "id": "template-ssh-host-keys",
@@ -143,9 +157,7 @@ def inspect_template(path: Path, disk_format: str, *, verify_source: bool = Fals
     ]
     return {
         "scope": "offline-linux-template",
-        "format": disk_format,
         **guest,
-        "source_sha256": digest,
         "counts": dict(Counter(rule["result"] for rule in rules)),
         "rules": rules,
         "next_step": "Review the image recipe and verify that two deployed guests generate distinct identities.",

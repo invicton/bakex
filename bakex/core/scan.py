@@ -55,6 +55,10 @@ def _os_report(path: Path, datastream: Path | None = None) -> dict:
 
         enrich(report, ET.parse(datastream).getroot())
     report["scope"] = "openscap-configuration"
+    if report.get("offline"):
+        from bakex.core.offline_cis import COVERAGE
+
+        report["coverage"] = COVERAGE
     if report["counts"].get("fail"):
         report["next_step"] = (
             "Review the failed rule IDs, update the OS hardening recipe, then rebuild and rescan with the same profile."
@@ -68,10 +72,14 @@ def _os_report(path: Path, datastream: Path | None = None) -> dict:
 
 def _text(report: dict) -> str:
     lines = [f"BakeX scan — {report['outcome']} ({report['scope']})"]
-    if report["scope"] == "offline-linux-template":
+    if report["scope"] in {"offline-linux-template", "offline-cis"}:
         lines.append(f"Guest: {report['os']} ({report['architecture']}, {report['format']})")
         lines.append(f"Package format: {report['package_format']}")
         lines.append(f"Source SHA-256: {report['source_sha256'] or 'not requested'}")
+    if report.get("offline"):
+        lines.extend([report["coverage"], f"OpenSCAP: {report['scanner_version']}"])
+    if report["scope"] == "offline-cis":
+        lines.append(f"Content SHA-256: {report['datastream_sha256']}")
     if report["scope"] == "linux-baseline":
         support = report["lifecycle"]
         lines.extend(
@@ -164,13 +172,17 @@ def _scan(args: argparse.Namespace, *, private: bool) -> int:
         label = args.label or "Saved assessment"
         stem = report_stem(label)
     elif args.image:
-        if args.datastream or args.privilege:
-            raise ValueError("--datastream and --privilege require scan local")
+        if args.privilege:
+            raise ValueError("--privilege requires scan local")
+        if args.profile is not None and not args.profile.strip():
+            raise ValueError("Expected a nonempty image profile such as cis-l1")
+        if args.datastream and not args.profile:
+            raise ValueError("Use --profile cis-l1 with --image and --datastream")
         label = args.label or args.image.stem
         stem = report_stem(label)
     elif any((args.datastream, args.output, args.label, args.privilege, args.non_interactive, args.pdf)):
         raise ValueError("Local guest options require the positional target local")
-    if bool(args.local) != bool(args.profile):
+    if not args.image and bool(args.local) != bool(args.profile):
         raise ValueError("--local and --profile must be used together")
     parent = (args.output.parent if args.output else args.output_dir or Path("data/scans")).resolve()
     parent.mkdir(parents=True, exist_ok=True)
@@ -181,6 +193,12 @@ def _scan(args: argparse.Namespace, *, private: bool) -> int:
             from bakex.core.linux_baseline import run_probe
 
             report = run_probe()
+        elif args.image and args.profile:
+            from bakex.core.offline_cis import scan_image
+
+            report = scan_image(
+                args.image, args.format, args.profile, args.datastream, staging, verify_source=args.verify_source
+            )
         elif args.image:
             from bakex.core.offline_image import inspect_template
 
@@ -195,8 +213,10 @@ def _scan(args: argparse.Namespace, *, private: bool) -> int:
             )
             report = _os_report(xml, args.local)
         counts = report["counts"]
-        incomplete = not (counts.get("pass") or counts.get("fail") or counts.get("fixed")) or bool(
-            counts.keys() - {"pass", "fail", "fixed", "notselected", "notapplicable"}
+        incomplete = (
+            report.get("offline", False)
+            or not (counts.get("pass") or counts.get("fail") or counts.get("fixed"))
+            or bool(counts.keys() - {"pass", "fail", "fixed", "notselected", "notapplicable"})
         )
         report["outcome"] = "findings" if counts.get("fail") else "incomplete" if incomplete else "pass"
         report["incomplete"] = incomplete
