@@ -6,23 +6,16 @@ the naming/layout convention.
 
 ## Before you start: is the OS ready?
 
-Not every OS BakeX could theoretically support is actually ready for a blueprint yet. A
-blueprint needs **both** halves working:
+Check the [OS catalog](../bakex/core/os_catalog.py) for the exact OS, provider, tier,
+SCAP content and remediation role. Check the official image source and verify rule
+applicability on an isolated guest before describing a build as verified.
 
-1. A real SCAP/OpenSCAP CIS profile from ComplianceAsCode (for scanning/scoring), and
-2. A published Ansible-Lockdown role for that OS (for remediation).
-
-As of this writing, these are **not ready** — don't start a blueprint for them yet:
-
-| OS | Blocked on |
-|---|---|
-| RHEL 10 | No `ansible-lockdown` role published yet (SCAP content exists) |
-| Debian 13 | No `ansible-lockdown` role published yet; upstream CIS SCAP content itself is still being actively built (check [ComplianceAsCode/content](https://github.com/ComplianceAsCode/content) PR activity before assuming it's done) |
-| Ubuntu 26.04 | CIS hasn't published an official benchmark for it yet, so there's no SCAP profile to target at all |
-
-If you want to help unblock one of these, the highest-leverage contribution is upstream —
-either a ComplianceAsCode/content profile PR or a new `ansible-lockdown` role — not a BakeX
-blueprint that can't actually remediate anything yet.
+As of 23 December 2026, BakeX 0.10.0 has catalog entries for Ubuntu 24.04, Rocky 9
+and AlmaLinux 9. For Ubuntu 26.04, Rocky 10, AlmaLinux 10 or another uncatalogued OS,
+[propose a target in #141](https://github.com/invicton/bakex/issues/141) before indexing it.
+Include public image and checksum references, architecture and any profile or role evidence.
+A sanitized comment is enough to start. Maintainers can then review provider support,
+datastream applicability and hardening behavior.
 
 ## Step 1 — Fork and clone
 
@@ -76,13 +69,14 @@ Key things to get right:
 
 ## Step 6 — Validate locally
 
+Run the schema check on the file you created. For the Rocky example, run
+
 ```bash
-bakex validate blueprints/rocky/9/cis-l2-aws.yaml
+uv run bakex validate blueprints/rocky/9/cis-l2-aws.yaml
 ```
 
-This checks the file against the `HardeningBlueprint` schema and exits non-zero on
-any error — the same check CI runs. Add `--json` for machine-readable output if you're
-scripting it.
+The CLI accepts unknown OS and provider names for private extensions. A successful
+schema check alone cannot establish catalog compatibility. Add `--json` for structured results.
 
 ## Step 7 — Update index.json
 
@@ -91,11 +85,28 @@ jq '. += ["rocky/9/cis-l2-aws.yaml"] | sort' blueprints/index.json > /tmp/index.
   && mv /tmp/index.json.tmp blueprints/index.json
 ```
 
+Now run the repository check from the checkout root.
+
+```bash
+uv run python scripts/check_blueprint_library.py
+```
+
+Expect exit 0 and a count of indexed files and compatible targets. On failure, correct
+the reported path or field and rerun. The check compares OS, provider, tier, Galaxy
+role, benchmark, profile and datastream with the catalog. Only the generic starter
+at `generic/hardening-blueprint.yaml` may use placeholder targets. Each blueprint
+needs a unique name. Keep any existing paired file in `profiles/templates/` identical.
+
+For CIS, `role: auto` uses the shared CIS mapping in this check. For STIG, specify
+`role: ansible-lockdown.rhel9_stig` explicitly on Rocky 9 or RHEL 9. The index requires
+a catalogued Galaxy role. Private projects can still use custom strategies and providers.
+CI does not install the role, contact a provider, verify an image or scan a guest.
+
 ## Step 8 — Open a pull request
 
 ```bash
 git add blueprints/rocky/9/cis-l2-aws.yaml blueprints/index.json
-git commit -m "feat(rocky/9): add CIS L2 blueprint for AWS"
+git commit -s -m "feat(rocky/9): add CIS L2 blueprint for AWS"
 git push origin rocky/9/cis-l2-aws
 ```
 
@@ -181,7 +192,7 @@ compliance:
   # profile: full SCAP profile ID — see SCAP Profile Reference below
   profile: xccdf_org.ssgproject.content_profile_cis
   # datastream: path to the SCAP XML datastream on the target instance
-  datastream: /usr/share/xml/scap/ssg/content/ssg-rl9-ds.xml
+  datastream: /usr/share/xml/scap/ssg/content/ssg-rhel9-ds.xml
   # fail_on_findings: abort the build if the grade is below threshold
   fail_on_findings: true
   severity_threshold: medium
@@ -244,21 +255,22 @@ Or browse the [SCAP Security Guide HTML guides](https://static.open-scap.org/ssg
 
 ### SCAP Profile Reference
 
-**This is the single most error-prone part of writing a blueprint** — CIS profile ID
-conventions genuinely differ between OS families, and guessing wrong produces a blueprint
-that silently fails to scan (wrong `--benchmark-id`) or targets a nonexistent profile.
-Verified directly against real ComplianceAsCode product definitions, not inferred:
+The table lists catalog ID suffixes checked against the BakeX fallback datastreams
+in ComplianceAsCode 0.1.81. Prefix benchmark IDs with `xccdf_org.ssgproject.content_benchmark_`
+and profile IDs with `xccdf_org.ssgproject.content_profile_`.
 
-| OS family | `compliance.benchmark` | CIS L1 profile | CIS L2 profile |
+| OS | Benchmark | CIS L1 profile | CIS L2 profile |
 |---|---|---|---|
-| RHEL-family (RHEL 9, Rocky 9, AlmaLinux 9, Amazon Linux 2023) | `content_benchmark_RHEL-9` / `content_benchmark_AMAZON_LINUX_2023` | `cis_server_l1` | `cis` (bare — there is no `cis_server_l2`) |
-| Ubuntu 22.04 / 24.04 | `content_benchmark_UBUNTU2204` / `..._UBUNTU2404` | `cis_level1_server` | `cis_level2_server` |
-| Debian 12 | `content_benchmark_DEBIAN12` | `cis_level1_server` | `cis_level2_server` |
+| RHEL 9, Rocky 9, AlmaLinux 9 library blueprints | `RHEL-9` | `cis_server_l1` | `cis` |
+| Amazon Linux 2023 | `AL-2023` | `cis_server_l1` | `cis` |
+| Ubuntu 22.04 / 24.04 | `UBUNTU_22-04` / `UBUNTU_24-04` | `cis_level1_server` | `cis_level2_server` |
+| Debian 12 | `DEBIAN-12` | `cis_level1_server` | `cis_level2_server` |
 
-Full profile ID = `xccdf_org.ssgproject.content_profile_<fragment>`.
-
-When in doubt, don't trust this table over a real datastream — confirm with
-`oscap info <datastream>` against the actual target, especially for any OS not listed above.
+The Rocky 9 library uses `ssg-rhel9-ds.xml` from the fallback archive. Its host scan
+default remains `ssg-rl9-ds.xml`. The AlmaLinux 9 library also uses RHEL 9 content.
+A matching ID alone cannot establish applicability on either derivative. Use
+`oscap info <datastream>` and check actual applicable rule counts on a test guest.
+Keep offline image scan coverage separate.
 
 ### Framework control justification language
 
