@@ -4,9 +4,9 @@ Validate blueprint changes on each pull request. After installation, validation 
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: invicton/bakex@v0.10.0
+- uses: invicton/bakex@v0.11.0
   with:
-    version: "==0.10.0"
+    version: "==0.11.0"
     blueprints: "blueprints/**/*.yaml"
 ```
 
@@ -14,16 +14,16 @@ BakeX annotates invalid files in the PR diff. The outputs are `valid`, `total`, 
 
 ```yaml
 - id: bakex
-  uses: invicton/bakex@v0.10.0
+  uses: invicton/bakex@v0.11.0
   with:
-    version: "==0.10.0"
+    version: "==0.11.0"
 - run: echo "${{ steps.bakex.outputs.passed }}/${{ steps.bakex.outputs.total }} valid"
 ```
 
 | Input | Default | Purpose |
 |---|---|---|
 | `blueprints` | `blueprints/**/*.yaml` | Paths or globs to check |
-| `version` | latest | Pip specifier suffix, e.g. `==0.10.0` — pin for reproducible CI |
+| `version` | latest | Pip specifier suffix, e.g. `==0.11.0` — pin for reproducible CI |
 | `python-version` | `3.12` | Runner Python (BakeX needs 3.11+) |
 | `working-directory` | `.` | Directory to resolve `blueprints` against |
 | `fail-on-invalid` | `true` | Set `false` to report without failing while adopting BakeX |
