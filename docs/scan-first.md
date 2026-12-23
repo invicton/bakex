@@ -10,7 +10,7 @@ Look for one passing rule and one high-severity failure about SSH empty password
 
 ### Why zero failures can still be incomplete
 
-From the 0.9.0 checkout, try this synthetic assessment.
+From the checkout, try this synthetic assessment.
 
 ```sh
 bakex scan --results tests/providers/fixtures/aws/incomplete.xml --strict --json
@@ -31,7 +31,7 @@ From this checkout, try a five-page synthetic example without a live scan.
 bakex scan --results examples/scans/sample-cis-mapping.xml --pdf --label demo --json
 ```
 
-Open the path in `pdf`. Two of three rules pass. The two checks for CIS 1.4.1 disagree, so the control index shows one failed and one passed recommendation. These results are illustrative.
+Open the path in `pdf`. Two of three rules pass. The two checks for CIS 1.4.1 disagree, so the control index shows one failed and one passed recommendation. These results, timestamps and the documentation address are illustrative. The synthetic scan lasts 16 seconds. Repeat with `--include-target-ip` to display `192.0.2.10` on page one. Omit the flag to hide the address.
 
 This feature requires BakeX 0.9.0 or later. Check `bakex scan --help` for PDF support with saved results. To use existing evidence without rescanning or elevating, supply XML containing a single XCCDF 1.2 assessment.
 
@@ -41,7 +41,7 @@ bakex scan --results assessment.xml --pdf --label lab-01 --output-dir ./reports 
 
 The same layout is used for `bakex scan local` with suitable CIS content. Preserve the assessment's matching benchmark and profile definitions. A standalone TestResult may lack these. For a live scan BakeX can use the datastream it just evaluated. Saved XML uses only embedded content. BakeX requires a matching CIS profile reference to a benchmark URL and reads numeric recommendations from the same URL on each rule. General CIS Controls references are a different numbering scheme. Missing mappings stay unnumbered. Without a matching profile definition the PDF uses XCCDF results alone.
 
-Start on the contents page. Counts and the failure chart refer to **rule results**. Each selected rule contributes once, under its lowest numbered referenced section or the unmapped group. N/A, other outcomes and rules outside the profile are separate. Section names are specific to the bundled mapping for Ubuntu 22.04 CIS v2.0.0. Other editions use numbered sections. Follow the links to each category or use the **CIS control index** to jump to the first failed rule for a recommendation. Each detail row keeps its XCCDF ID, result, severity and any matching recommendation numbers.
+Start on the contents page. Counts and the failure chart refer to **rule results**. Each selected rule contributes once, under its lowest numbered referenced section or the unmapped group. N/A, other outcomes and rules outside the profile are separate. Section names are available for Ubuntu 22.04 and AlmaLinux 9 CIS v2.0.0. Other editions use numbered sections. Follow the links to each category or use the **CIS control index** to jump to the first failed rule for a recommendation. Each detail row keeps its XCCDF ID, result, severity and any matching recommendation numbers.
 
 The index combines the selected rules for each number. One failed rule marks that number failed. Otherwise an unresolved, fixed or unexpected result is Other. A pass with only additional inapplicable checks remains a pass. Numbers with only inapplicable results are N/A. A rule tied to two numbers contributes to both index entries. The index covers the mappings present in this content, so it cannot establish that the entire benchmark was tested.
 
@@ -80,7 +80,7 @@ The ordinary OpenSCAP workflow below remains separate and may save identifiers i
 
 ### Local guest PDF
 
-[View the 0.9.0 sample PDF](assets/ubuntu-22.04-sample-assessment.pdf) from an Ubuntu 22.04.5 test VM. The profile ran on December 14, 2026. The 0.9.0 renderer generated this copy on December 22 with a generic label. The 639 saved rule IDs and titles matched the Ubuntu 22.04 datastream in ComplianceAsCode 0.1.81. Page 2 groups 108 failed rules across seven sections. Pages 3–7 index 225 distinct CIS recommendation numbers.
+[View the 0.10.0 sample PDF](assets/ubuntu-22.04-sample-assessment.pdf) from an Ubuntu 22.04.5 test VM. The profile ran on December 14, 2026. BakeX 0.10.0 rendered the saved results with a generic label. The original scan took 16 seconds. The target IP is omitted. The 639 saved rule IDs and titles matched the Ubuntu 22.04 datastream in ComplianceAsCode 0.1.81. Page 2 groups 108 failed rules across seven sections. Pages 3–7 index 225 distinct CIS recommendation numbers.
 
 On a fresh Ubuntu 22.04 x86-64 VM, run these steps **inside the guest**. The stock Python is 3.10; BakeX requires 3.11 or newer. The bootstrap environment installs uv, which supplies a separate Python 3.11 environment. No BakeX checkout or cloud credentials are required.
 
@@ -90,7 +90,7 @@ sudo apt-get install -y libopenscap8 python3-venv curl unzip
 python3 -m venv "$HOME/bakex-bootstrap"
 "$HOME/bakex-bootstrap/bin/pip" install uv
 "$HOME/bakex-bootstrap/bin/uv" venv --python 3.11 "$HOME/bakex-env"
-"$HOME/bakex-bootstrap/bin/uv" pip install --python "$HOME/bakex-env/bin/python" 'bakex==0.9.0'
+"$HOME/bakex-bootstrap/bin/uv" pip install --python "$HOME/bakex-env/bin/python" 'bakex==0.10.0'
 . "$HOME/bakex-env/bin/activate"
 bakex version
 ```
@@ -137,7 +137,7 @@ The scan evaluates the system where the command runs. Inside a container it sees
 
 ### Scan duration and target IP
 
-This source preview adds **Scan duration** to the first page of each scan PDF. OpenSCAP timing comes from the original XCCDF start and end timestamps, including when you replay XML. It excludes VM boot, disk mounting and PDF generation. Missing, incompatible or reversed timestamps give `Unavailable`. For private baselines and three-check template inspections, BakeX measures elapsed probe time directly.
+BakeX 0.10.0 adds **Scan duration** to the first page of each scan PDF. OpenSCAP timing comes from the original XCCDF start and end timestamps, including when you replay XML. It excludes VM boot, disk mounting and PDF generation. Missing, incompatible or reversed timestamps give `Unavailable`. For private baselines and three-check template inspections, BakeX measures elapsed probe time directly.
 
 To include **Target VM IP** in the PDF, JSON and text summaries for an internal assessment, opt in explicitly.
 
@@ -184,7 +184,7 @@ For automation, add `--json` to print the complete machine-readable report. By d
 
 ## Offline Linux templates
 
-Use BakeX 0.9.0 in an activated virtual environment. Confirm that `bakex version` reports `0.9.0`.
+Use BakeX 0.10.0 in an activated virtual environment. Confirm that `bakex version` reports `0.10.0`.
 
 Install guestfish and qemu-img on Linux. Use a trusted, powered-off standalone disk with one detectable Linux root. Choose its actual disk format explicitly.
 
@@ -230,7 +230,7 @@ Review the image build procedure before changing a template. Check that two fres
 
 ### Offline CIS preview
 
-This feature requires the source checkout. The 0.9.0 release only supports the three template checks for disks. In a fresh Python 3.11+ virtual environment, run `python -m pip install .` from this checkout and confirm that `bakex scan --help` lists `cis-l1`. The preview still uses the base package version.
+Install `python -m pip install 'bakex==0.10.0'` in a Python 3.11+ virtual environment on Linux. Check `bakex scan --help` for `cis-l1`. This feature is a preview in 0.10.0.
 
 Use an isolated Linux test machine with a working libguestfs appliance, `guestfish`, `qemu-img`, `guestmount`, `guestunmount`, FUSE access, `oscap` and `oscap-chroot`. Use a scanner account that can access its own FUSE mount and perform chroot. BakeX never requests sudo in this mode. Use only trusted local SCAP content and a powered-off, standalone lab copy with one Linux root. Keep sensitive data off the test machine.
 

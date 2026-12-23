@@ -21,9 +21,12 @@
     <title>Check for world-writable files</title>
     <reference href="https://www.cisecurity.org/benchmark/ubuntu_linux/">7.1.11</reference>
   </Rule>
-  <TestResult id="xccdf_org.example_testresult_cis_demo">
+  <TestResult id="xccdf_org.example_testresult_cis_demo"
+              start-time="2026-12-01T10:00:00Z" end-time="2026-12-01T10:00:16Z">
     <benchmark id="xccdf_org.ssgproject.content_benchmark_UBUNTU_22-04" href="sample-cis-mapping.xml"/>
     <profile idref="xccdf_org.example_profile_cis_demo"/>
+    <target>demo</target>
+    <target-address>192.0.2.10</target-address>
     <rule-result idref="xccdf_org.example_rule_bootloader" severity="high"><result>pass</result></rule-result>
     <rule-result idref="xccdf_org.example_rule_uefi" severity="high"><result>fail</result></rule-result>
     <rule-result idref="xccdf_org.example_rule_file_modes" severity="medium"><result>pass</result></rule-result>

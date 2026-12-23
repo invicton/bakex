@@ -21,21 +21,27 @@
 
 The demo reads a sample assessment with one failed SSH rule, then inspects a report-only Ubuntu KVM export. [Reproduce the scan](docs/scan-first.md) or [build a disk](docs/build-images.md).
 
-## Try the offline image scan in 0.9.0
+## Scan a Linux image with BakeX 0.10.0
 
 Use an activated Python 3.11+ virtual environment on Linux with `guestfish` and `qemu-img`. Choose a trusted, powered-off standalone image and replace the filename below.
 
 ```sh
-python -m pip install 'bakex==0.9.0'
+python -m pip install 'bakex==0.10.0'
 bakex version
 bakex scan --image ubuntu.qcow2 --format qcow2 --verify-source --strict --json
 ```
 
 For RAW disks, use `--format raw`. The [offline guide](docs/scan-first.md#offline-linux-templates) covers Ubuntu (DEB) and AlmaLinux (RPM). Review the PDF, JSON and text reports for SSH host key filenames, machine identity and a saved random seed. These three checks do not establish CIS compliance. With `--strict`, findings return 1 and inspection errors return 2. [Share a sanitized test result](https://github.com/invicton/bakex/issues/133).
 
-**Source preview only.** This checkout adds [offline CIS Level 1 Server scans](docs/scan-first.md#offline-cis-preview) for Ubuntu 22.04 and AlmaLinux 9. With the additional scanner tools and matching content installed, add `--profile cis-l1` to the image command. The PDF lists failed rules by category and links CIS numbers to evidence. Runtime checks still need a running guest, so strict mode always blocks approval. The 0.9.0 release supports the three template checks above.
+**Offline CIS Level 1 Server preview.** For Ubuntu 22.04 and AlmaLinux 9, install the [additional scanner tools and matching SCAP content](docs/scan-first.md#offline-cis-preview). Replace the filename with your own.
 
-**Guest report preview.** PDFs show scan duration. To include a VM address recorded by OpenSCAP, run `bakex scan local --include-target-ip` from this checkout after installation. The address is hidden by default. [Guest report options and privacy](docs/scan-first.md#scan-duration-and-target-ip).
+```sh
+bakex scan --image ubuntu.qcow2 --format qcow2 --profile cis-l1 --verify-source --json
+```
+
+Open the path in `pdf`. Follow a failed CIS number to its rule, then check the same rule inside a running guest. Offline coverage is always incomplete, so `--strict` returns 1 for every completed offline CIS assessment.
+
+**Guest reports in 0.10.0.** PDFs show scan duration. To include a VM address recorded by OpenSCAP, run `bakex scan local --include-target-ip` inside the guest. Private scans and offline images reject this option. The address is hidden by default. [Guest report options and privacy](docs/scan-first.md#scan-duration-and-target-ip).
 
 **Want to help without a VM?** [Review the sample PDF](https://github.com/invicton/bakex/issues/127) or [try the quick start](#quick-start). A single observation is welcome. [Find a contribution that fits](#contributing).
 
@@ -46,7 +52,7 @@ scramble: someone runs a checklist against a VM, someone else screenshots the
 scanner output, and six months later nobody can say why a rule was disabled.
 BakeX collapses that into one version-controlled YAML file — the blueprint —
 so teams can review hardening settings and repeat builds. Scan coverage and
-export controls depend on the provider. In 0.9.0 BakeX checks OpenSCAP evidence
+export controls depend on the provider. In 0.10.0 BakeX checks OpenSCAP evidence
 before creating an AWS AMI. Review the build receipt for the chosen policy
 and any findings it allowed.
 See [AWS verification limits](docs/build-images.md#aws-verification-limits).
@@ -82,10 +88,10 @@ HardeningBlueprint (YAML)  ──or──  5-Step Guided Wizard
 
 ## Quick Start
 
-**Start with a free PDF.** This example reads three synthetic results from the 0.9.0 source tree. It needs Python 3.11 or later and no VM, OpenSCAP installation or cloud account. [Try a BakeX scan](docs/scan-first.md).
+**Start with a free PDF.** This example reads three synthetic results from the 0.10.0 source tree. It needs Python 3.11 or later and no VM, OpenSCAP installation or cloud account. [Try a BakeX scan](docs/scan-first.md).
 
 ```bash
-git clone --depth 1 --branch v0.9.0 https://github.com/invicton/bakex.git
+git clone --depth 1 --branch v0.10.0 https://github.com/invicton/bakex.git
 cd bakex
 python3 -m venv .venv
 . .venv/bin/activate
@@ -93,13 +99,13 @@ python -m pip install .
 bakex scan --results examples/scans/sample-cis-mapping.xml --pdf --label demo
 ```
 
-Open the printed PDF path. Two rules pass and one fails. CIS 1.4.1 has a passing and a failing rule, so the index counts it as one failed recommendation. CIS 7.1.11 passes. The clone supplies the example XML, blueprints and Containerfile. With your own input files, only the installed CLI is needed for the archive and XML scans. To check the runtime identity in your own Docker archive, run `bakex scan --archive app.tar`.
+Open the printed PDF path. Two rules pass and one fails. CIS 1.4.1 has a passing and a failing rule, so the index counts it as one failed recommendation. CIS 7.1.11 passes. The illustrative timestamps give a scan duration of 16 seconds. Use `bakex scan --help` to list all scan options. The clone supplies the example XML, blueprints and Containerfile. With your own input files, only the installed CLI is needed for the archive and XML scans. To check the runtime identity in your own Docker archive, run `bakex scan --archive app.tar`.
 
 Use `bakex scan --local "$DATASTREAM" --profile "$PROFILE_ID"` to assess a Linux system with OpenSCAP. Each run saves text and JSON reports under `data/scans/`. Add `--json` for machine-readable output or `--strict` to return exit code 1 when findings or incomplete checks remain. The container archive check covers the configured runtime UID and GID.
 
-**CIS reports in 0.9.0** — [Inspect a saved assessment](docs/scan-first.md#cis-reports) with `bakex scan --results assessment.xml --pdf` in this checkout. With matching benchmark references the PDF includes a linked contents page, failure chart, numbered CIS index and individual XCCDF results. See the [Ubuntu 22.04 example PDF](docs/assets/ubuntu-22.04-sample-assessment.pdf).
+**CIS reports** — [Inspect a saved assessment](docs/scan-first.md#cis-reports) with `bakex scan --results assessment.xml --pdf` in this checkout. With matching benchmark references the PDF includes a linked contents page, failure chart, numbered CIS index and individual XCCDF results. See the [Ubuntu 22.04 example PDF](docs/assets/ubuntu-22.04-sample-assessment.pdf).
 
-**Private Linux baseline in 0.9.0** — `bakex scan local --private --production-safe` runs six checks without OpenSCAP or sudo. The [private baseline guide](docs/scan-first.md#private-linux-baseline) explains the limits, anonymous PDF and incomplete results.
+**Private Linux baseline** — `bakex scan local --private --production-safe` runs six checks without OpenSCAP or sudo. The [private baseline guide](docs/scan-first.md#private-linux-baseline) explains the limits, anonymous PDF and incomplete results.
 
 Since BakeX 0.8.0, `bakex scan local` assesses a running Linux guest and saves a hostname-timestamp PDF. See [guest prerequisites and options](docs/scan-first.md#local-guest-pdf).
 
@@ -122,7 +128,7 @@ persistent `./data`, `./profiles`, and `./plugins/providers` automatically.
 ### Published image
 
 ```bash
-docker run -p 8000:8000 ghcr.io/invicton/bakex:0.9.0
+docker run -p 8000:8000 ghcr.io/invicton/bakex:0.10.0
 ```
 
 ### PyPI
@@ -136,7 +142,7 @@ bakex serve --port 8000              # or: uvicorn bakex.main:app --port 8000
 
 `bakex version` prints the build; `bakex serve --help` lists options.
 
-For AWS builds, install `python -m pip install ".[aws]"` from this 0.9.0 checkout.
+For AWS builds, install `python -m pip install ".[aws]"` from this 0.10.0 checkout.
 Review [guest prerequisites](docs/build-images.md#aws-verification-limits) first.
 Validation is local. Building provisions AWS resources and can incur charges.
 
@@ -188,9 +194,9 @@ calls — so it belongs on every pull request that touches a blueprint:
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: invicton/bakex@v0.9.0
+- uses: invicton/bakex@v0.10.0
   with:
-    version: "==0.9.0"
+    version: "==0.10.0"
     blueprints: "blueprints/**/*.yaml"
 ```
 
@@ -200,14 +206,14 @@ rather than only in the log. Outputs — `valid`, `total`, `passed`, `failed`, a
 
 ```yaml
 - id: bakex
-  uses: invicton/bakex@v0.9.0
+  uses: invicton/bakex@v0.10.0
 - run: echo "${{ steps.bakex.outputs.passed }}/${{ steps.bakex.outputs.total }} valid"
 ```
 
 | Input | Default | Purpose |
 |---|---|---|
 | `blueprints` | `blueprints/**/*.yaml` | Paths or globs to check |
-| `version` | latest | Pip specifier suffix, e.g. `==0.9.0` — pin for reproducible CI |
+| `version` | latest | Pip specifier suffix, e.g. `==0.10.0` — pin for reproducible CI |
 | `python-version` | `3.12` | Runner Python (BakeX needs 3.11+) |
 | `working-directory` | `.` | Directory to resolve `blueprints` against |
 | `fail-on-invalid` | `true` | Set `false` to report without failing while adopting BakeX |
