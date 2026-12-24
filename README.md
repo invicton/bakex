@@ -1,11 +1,10 @@
 # BakeX
 
-**Inspect a Linux template before cloning it, assess a running guest and build images from version-controlled YAML blueprints.**
+**Scan a Linux VM. Review the findings in a PDF. Rebuild from a YAML blueprint.**
 
-> **Formerly Stratum.** This project was released as **Stratum** (`pip install stratumoss`)
-> through v0.5.2 and renamed to **BakeX** at v0.6.0 — same project, same team, same
-> license. If you came here looking for `stratumoss`, you're in the right place:
-> `pip install bakex`. See [Project history](#project-history).
+Run `bakex scan local` inside a Linux guest with OpenSCAP and matching profile content.
+Review failed rule IDs and incomplete checks before changing a replacement image.
+[Try the sample without a VM](#quick-start) · [Scan a guest](#scan-a-running-linux-vm) · [Build from a finding](#build-from-a-scan-finding)
 
 [![PyPI](https://img.shields.io/pypi/v/bakex?color=brightgreen)](https://pypi.org/project/bakex/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
@@ -15,11 +14,99 @@
 [![Invigil doctrine grade](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/invigil/invigil/main/badges/bakex.json)](https://github.com/invigil/invigil)
 [![Release](https://img.shields.io/github/v/release/invicton/bakex)](https://github.com/invicton/bakex/releases)
 
+## Quick Start
+
+**Start with a free PDF.** This example reads three synthetic results from the 0.11.0 source tree. It needs Python 3.11 or later and no VM, OpenSCAP installation or cloud account. [Try a BakeX scan](docs/scan-first.md).
+
+```bash
+git clone --depth 1 --branch v0.11.0 https://github.com/invicton/bakex.git
+cd bakex
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install 'bakex==0.11.0'
+bakex scan --results examples/scans/sample-cis-mapping.xml --pdf --label demo
+```
+
+```text
+CIS recommendations: fail=1, pass=1
+Rule results: fail=1, pass=2
+```
+
+Open the printed PDF path. CIS 1.4.1 has a passing and a failing rule, so the report counts
+one failed recommendation. CIS 7.1.11 passes. The 16-second duration comes from the saved
+example. This command reads XML and leaves your host unassessed. [Read the report guide](docs/scan-first.md#cis-reports).
+
 <p align="center">
   <img src="docs/assets/scan-demo.gif" alt="BakeX sample scan and Ubuntu KVM export evidence" width="900">
 </p>
 
 The demo reads a sample assessment with one failed SSH rule, then inspects a report-only Ubuntu KVM export. [Reproduce the scan](docs/scan-first.md) or [build a disk](docs/build-images.md).
+
+## Scan a running Linux VM
+
+On an authorized **x86_64 Ubuntu 22.04 or AlmaLinux 9** test guest, follow the
+[OpenSCAP and content setup](docs/scan-first.md#local-guest-pdf). With the matching
+CIS Level 1 Server profile available and BakeX installed, run inside the guest
+
+```bash
+bakex scan local
+```
+
+Open the hostname-timestamp PDF and review the profile, failed recommendations and
+incomplete checks. The guest scan also saves text, JSON and native XML. Keep these files
+private. The IP address is hidden by default. [Report options](docs/scan-first.md#scan-duration-and-target-ip)
+
+No OpenSCAP installed? [The private baseline](docs/scan-first.md#private-linux-baseline)
+runs six limited checks without sudo. It cannot establish CIS compliance.
+
+**Try one scan and [tell us where you got stuck](https://github.com/invicton/bakex/issues/new?template=first_run.yml).**
+Include the BakeX version, OS release, exit code and a sanitized observation. Keep hostnames,
+addresses, usernames, keys and raw reports out of public issues.
+
+## Why BakeX
+
+Keep your existing builder if it works for you. BakeX can turn a saved XCCDF assessment
+into a PDF with a linked CIS index when the benchmark supplies matching references.
+For a new KVM build, the preview compares rules before hardening and after a cold boot.
+
+| Task | BakeX 0.11.0 | Packer + Ansible | EC2 Image Builder |
+|---|---|---|---|
+| Start with an existing guest | Run a local profile scan | Run a scanning playbook against the guest | Run a test component with AWSTOE |
+| Define the build | YAML blueprint | Packer template and playbook | Image recipe and components |
+| Build locally | x86_64 KVM preview | QEMU builder for KVM | Test components locally, run the managed pipeline on AWS |
+| Review results | CLI PDF, JSON and text | Choose the scanner and report tasks in the playbook | Review build and test logs and component output |
+| Choose a fit | Trace Linux checks into a replacement build | Customize an existing provisioning pipeline | Manage AMI builds and distribution in AWS |
+
+See the [Packer Ansible provisioner](https://developer.hashicorp.com/packer/integrations/hashicorp/ansible/latest/components/provisioner/ansible),
+[QEMU builder](https://developer.hashicorp.com/packer/integrations/hashicorp/qemu/latest/components/builder/qemu),
+[EC2 Image Builder overview](https://docs.aws.amazon.com/imagebuilder/latest/userguide/what-is-image-builder.html)
+and [AWSTOE components](https://docs.aws.amazon.com/imagebuilder/latest/userguide/toe-component-manager.html).
+Each workflow requires its own scanner setup for equivalent CIS coverage.
+
+## How It Works
+
+1. Scan a trusted disk or running guest. Identify the rule IDs that need attention.
+2. Review the corresponding YAML changes and run `bakex validate` before provisioning resources.
+3. Build a disposable image with a supported provider. Review its evidence and any exceptions. [Export checks vary by provider](docs/build-images.md#aws-verification-limits).
+4. Boot a test copy and verify access, applications and the same rule IDs before rollout.
+
+### Build from a scan finding
+
+Review a failed rule and the intended hardening settings. From this checkout, validate
+both example recipes without provisioning resources.
+
+```bash
+bakex validate examples/images/ubuntu-kvm.yaml examples/images/alma-kvm.yaml
+```
+
+**KVM preview in 0.11.0** — the [x86_64 KVM workflow](docs/build-images.md#build-a-hardened-os-disk) takes a baseline, applies a reviewed blueprint, boots the working disk again and compares rule outcomes before export. Try the [Ubuntu 22.04](examples/images/ubuntu-kvm.yaml) or [AlmaLinux 9](examples/images/alma-kvm.yaml) recipe on a disposable worker. Both enforce the gate by default. A build with blocking findings exits 1 and keeps the comparison for review without exporting a disk. The guide also covers desktop and Kubernetes builds.
+
+Both 0.11.0 lab builds retained blocking findings. A valid blueprint alone cannot predict
+the result of an enforced build. Check a disposable guest before any rollout.
+
+## Validate blueprints in CI
+
+Run `bakex validate` on each blueprint change. The [GitHub Action guide](docs/github-action.md) covers version pins, glob patterns, PR annotations and JSON output. Validation needs no cloud account.
 
 ## Scan a Linux image with BakeX 0.11.0
 
@@ -40,146 +127,6 @@ bakex scan --image ubuntu.qcow2 --format qcow2 --profile cis-l1 --verify-source 
 ```
 
 Open the path in `pdf`. Follow a failed CIS number to its rule, then check the same rule inside a running guest. Offline coverage is always incomplete, so `--strict` returns 1 for every completed offline CIS assessment.
-
-**Guest reports in 0.11.0.** PDFs show scan duration. To include a VM address recorded by OpenSCAP, run `bakex scan local --include-target-ip` inside the guest. Private scans and offline images reject this option. The address is hidden by default. [Guest report options and privacy](docs/scan-first.md#scan-duration-and-target-ip).
-
-**Want to help without a VM?** [Review the sample PDF](https://github.com/invicton/bakex/issues/127) or [try the quick start](#quick-start). A single observation is welcome. [Find a contribution that fits](#contributing).
-
-## Why BakeX
-
-A BakeX blueprint records the OS, hardening profile and justified exceptions in version-controlled YAML. Review a change once, then use the same recipe to rebuild a replacement image.
-
-## How It Works
-
-1. Scan a trusted disk or running guest. Identify the rule IDs that need attention.
-2. Review the corresponding YAML changes and run `bakex validate` before provisioning resources.
-3. Build a disposable image with a supported provider. Review its evidence and any exceptions. [Export checks vary by provider](docs/build-images.md#aws-verification-limits).
-4. Boot a test copy and verify access, applications and the same rule IDs before rollout.
-
-## Quick Start
-
-**Start with a free PDF.** This example reads three synthetic results from the 0.11.0 source tree. It needs Python 3.11 or later and no VM, OpenSCAP installation or cloud account. [Try a BakeX scan](docs/scan-first.md).
-
-```bash
-git clone --depth 1 --branch v0.11.0 https://github.com/invicton/bakex.git
-cd bakex
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install .
-bakex scan --results examples/scans/sample-cis-mapping.xml --pdf --label demo
-```
-
-Open the printed PDF path. Two rules pass and one fails. CIS 1.4.1 has a passing and a failing rule, so the index counts it as one failed recommendation. CIS 7.1.11 passes. The illustrative timestamps give a scan duration of 16 seconds. Use `bakex scan --help` to list all scan options. The clone supplies the example XML, blueprints and Containerfile. With your own input files, only the installed CLI is needed for the archive and XML scans. To check the runtime identity in your own Docker archive, run `bakex scan --archive app.tar`.
-
-Use `bakex scan --local "$DATASTREAM" --profile "$PROFILE_ID"` to assess a Linux system with OpenSCAP. Each run saves text and JSON reports under `data/scans/`. Add `--json` for machine-readable output or `--strict` to return exit code 1 when findings or incomplete checks remain. The container archive check covers the configured runtime UID and GID.
-
-**CIS reports** — [Inspect a saved assessment](docs/scan-first.md#cis-reports) with `bakex scan --results assessment.xml --pdf` in this checkout. With matching benchmark references the PDF includes a linked contents page, failure chart, numbered CIS index and individual XCCDF results. See the [Ubuntu 22.04 example PDF](docs/assets/ubuntu-22.04-sample-assessment.pdf).
-
-**Private Linux baseline** — `bakex scan local --private --production-safe` runs six checks without OpenSCAP or sudo. The [private baseline guide](docs/scan-first.md#private-linux-baseline) explains the limits, anonymous PDF and incomplete results.
-
-Since BakeX 0.8.0, `bakex scan local` assesses a running Linux guest and saves a hostname-timestamp PDF. See [guest prerequisites and options](docs/scan-first.md#local-guest-pdf).
-
-### Docker Compose for the web application
-
-```bash
-git clone https://github.com/invicton/bakex.git
-cd bakex
-docker compose up
-```
-
-Open **http://localhost:8001**. Log in with any username and your admin token
-as the password — it's auto-generated on first start and saved to
-`data/.admin_token` (set `BAKEX_ADMIN_TOKEN` and `BAKEX_SECRET_KEY` in
-`docker-compose.yml` for stable logins and credentials that survive rebuilds).
-
-Compose mounts `~/.aws`, `~/.config/gcloud`, and `~/.ssh` read paths plus
-persistent `./data`, `./profiles`, and `./plugins/providers` automatically.
-
-### Published image
-
-```bash
-docker run -p 8000:8000 ghcr.io/invicton/bakex:0.11.0
-```
-
-### PyPI
-
-BakeX includes the scan and build CLI and the Linux desktop launcher. Choose the extras for the providers you use.
-
-```bash
-pip install "bakex[all-providers]"   # or pick extras: aws, gcp, azure, linode, digitalocean, proxmox
-bakex serve --port 8000              # or: uvicorn bakex.main:app --port 8000
-```
-
-`bakex version` prints the build; `bakex serve --help` lists options.
-
-For AWS builds, install `python -m pip install ".[aws]"` from this 0.11.0 checkout.
-Review [guest prerequisites](docs/build-images.md#aws-verification-limits) first.
-Validation is local. Building provisions AWS resources and can incur charges.
-
-```bash
-bakex validate blueprints/ubuntu/22.04/cis-l1-aws.yaml   # schema-check (exit 0/1, --json available)
-bakex build    blueprints/ubuntu/22.04/cis-l1-aws.yaml   # build the golden image from the blueprint
-```
-
-`bakex build` also accepts a bundled profile name (e.g. `bakex build ubuntu22-cis-l1-aws`);
-`bakex blueprints` lists the names it knows.
-
-Pre-configuring an image at build time is *baking* (configuring at boot is *frying*), so the
-CLI answers to that vocabulary too — **`bake`**, **`proof`**, and **`pantry`** are aliases for
-`build`, `validate`, and `blueprints`. Nothing is renamed; the plain verbs stay canonical.
-
-Built-in blueprint templates and the provider catalog ship inside the package,
-so this works from any directory; runtime state (`data/`, `profiles/user/`) is
-created where you launch. Ansible and OpenSCAP must be on the host for real
-builds — see [Configuration](docs/configuration.md).
-
-### From source (contributors)
-
-```bash
-git clone https://github.com/invicton/bakex.git && cd bakex
-uv sync --extra all-providers --group dev
-cp .env.example .env
-uv run uvicorn bakex.main:app --reload --port 8000
-```
-
-**No cloud account?** The `kvm` provider builds hardened qcow2/raw images
-entirely on your machine (QEMU/KVM + `cloud-image-utils` required). Full
-first-run walkthrough: [Getting Started](docs/getting-started.md).
-
-### Build from a scan finding
-
-The scan report can guide an OS blueprint or a Containerfile. With a configured [Buildx worker](docs/build-images.md#build-a-container-image) and jq installed, build and rescan a Linux container archive:
-
-```bash
-bakex build examples/images/nonroot-linux/Containerfile --output-dir ./artifacts --json > build.json &&
-  bakex scan --archive "$(jq -er .artifact_id build.json)" --strict
-```
-
-**KVM preview in 0.11.0** — the [x86_64 KVM workflow](docs/build-images.md#build-a-hardened-os-disk) takes a baseline, applies a reviewed blueprint, boots the working disk again and compares rule outcomes before export. Try the [Ubuntu 22.04](examples/images/ubuntu-kvm.yaml) or [AlmaLinux 9](examples/images/alma-kvm.yaml) recipe on a disposable worker. Both enforce the gate by default. A build with blocking findings exits 1 and keeps the comparison for review without exporting a disk. The guide also covers desktop and Kubernetes builds.
-
-## Validate blueprints in CI
-
-Run `bakex validate` on each blueprint change. The [GitHub Action guide](docs/github-action.md) covers version pins, glob patterns, PR annotations and JSON output. Validation needs no cloud account.
-
-## Features
-
-- **Declarative blueprints** — one YAML file captures OS, provider, compliance
-  tier, per-rule overrides *with justifications*, filesystem, and users;
-  version-controllable, diffable, reviewable
-- **Three build paths** — 5-step wizard (UI), blueprint file (GitOps), or
-  **AI Builder** (plain English → the agent writes the blueprint, builds, and
-  iterates until the grade passes; Anthropic/OpenAI/Ollama/Bedrock backends)
-- **CIS L1, CIS L2, and STIG** — via Ansible-Lockdown roles with pinned
-  known-good versions, scanned natively by `oscap xccdf eval`
-- **A–F compliance grade** — weighted findings, configurable pass threshold,
-  embeddable SVG badge per scan
-- **Evidence exports** — printable HTML, SARIF 2.1.0 (GitHub Advanced
-  Security, Azure DevOps), JSON; drift analysis between any two scans
-- **Pipeline-first API** — API keys (SHA-256 at rest), HMAC-signed webhooks,
-  CI gate examples for GitHub Actions/GitLab/Jenkins in the
-  [Pipeline Guide](docs/pipeline.md)
-- **18 ready-to-use templates** across 6 OSes and 6 providers, plus a
-  growing [community blueprint library](blueprints/)
 
 ## Supported Platforms
 
@@ -213,6 +160,80 @@ on your target. [Offline image scanning](docs/scan-first.md) has separate covera
 Cloud onboarding uses reviewable least-privilege templates
 (CloudFormation / ARM / `gcloud` scripts) — see
 [Cloud Onboarding](docs/cloud-onboarding.md).
+
+## More ways to use BakeX
+
+The [desktop launcher and Kubernetes examples](docs/build-images.md) run builds from
+existing recipes. The [audit API](docs/api.md) offers SARIF for supported audit jobs.
+Use [the pipeline guide](docs/pipeline.md) for programmatic integrations.
+The local guest CLI saves its own reports separately.
+
+### Container archives
+
+`bakex scan --archive app.tar` checks the configured Linux runtime UID and GID.
+With a configured [Buildx worker](docs/build-images.md#build-a-container-image) and jq installed, build and rescan a Linux container archive:
+
+```bash
+bakex build examples/images/nonroot-linux/Containerfile --output-dir ./artifacts --json > build.json &&
+  bakex scan --archive "$(jq -er .artifact_id build.json)" --strict
+```
+
+### Docker Compose for the web application
+
+```bash
+git clone --depth 1 --branch v0.11.0 https://github.com/invicton/bakex.git
+cd bakex
+docker compose up
+```
+
+Open **http://localhost:8001**. Log in with any username and your admin token
+as the password — it's auto-generated on first start and saved to
+`data/.admin_token` (set `BAKEX_ADMIN_TOKEN` and `BAKEX_SECRET_KEY` in
+`docker-compose.yml` for stable logins and credentials that survive rebuilds).
+
+Compose mounts `~/.aws`, `~/.config/gcloud`, and `~/.ssh` read paths plus
+persistent `./data`, `./profiles`, and `./plugins/providers` automatically.
+
+### Published image
+
+```bash
+docker run -p 127.0.0.1:8000:8000 ghcr.io/invicton/bakex:0.11.0
+```
+
+### PyPI
+
+BakeX includes the scan and build CLI and the Linux desktop launcher. Choose the extras for the providers you use.
+
+```bash
+pip install "bakex[all-providers]==0.11.0"   # or pick extras: aws, gcp, azure, linode, digitalocean, proxmox
+bakex serve --port 8000              # or: uvicorn bakex.main:app --port 8000
+```
+
+`bakex version` prints the build; `bakex serve --help` lists options.
+
+For AWS builds, install `python -m pip install ".[aws]"` from this 0.11.0 checkout.
+Review [guest prerequisites](docs/build-images.md#aws-verification-limits) first.
+Validation is local. Building provisions AWS resources and can incur charges.
+
+```bash
+bakex validate blueprints/ubuntu/22.04/cis-l1-aws.yaml   # schema-check (exit 0/1, --json available)
+bakex build    blueprints/ubuntu/22.04/cis-l1-aws.yaml   # build the golden image from the blueprint
+```
+
+`bakex build` also accepts a bundled profile name (e.g. `bakex build ubuntu22-cis-l1-aws`);
+`bakex blueprints` lists the names it knows.
+
+The aliases `bake`, `proof` and `pantry` map to `build`, `validate` and `blueprints`.
+The package includes templates and the provider catalog. See [host dependencies](docs/configuration.md).
+
+### From source (contributors)
+
+```bash
+git clone https://github.com/invicton/bakex.git && cd bakex
+uv sync --extra all-providers --group dev
+cp .env.example .env
+uv run uvicorn bakex.main:app --reload --port 8000
+```
 
 ## Screenshots
 
@@ -253,14 +274,8 @@ Reply on the matching issue when one exists. Share the version, OS, exit code an
 
 ## Project history
 
-BakeX was released as **Stratum** — PyPI distribution `stratumoss`, GitHub org
-`StratumOSS` — through v0.5.2, and renamed to **BakeX** at v0.6.0. "Stratum" is a common
-word and collided with existing projects, including an unrelated `stratum` package on
-PyPI; the current name is the DevOps metaphor for what the tool actually does, which is
-*bake* a declarative blueprint into a rigid, ready-to-deploy golden image. It is published
-under the **Invicton** org. The rename happened pre-launch.
-
-Same project, same maintainers, same Apache-2.0 license — the work continues here.
+BakeX was called **Stratum** through v0.5.2. The Python package changed from
+`stratumoss` to `bakex` in v0.6.0. See the [changelog](CHANGELOG.md).
 
 | Was | Now |
 |---|---|

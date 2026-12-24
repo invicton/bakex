@@ -1,6 +1,17 @@
 # Try a BakeX scan
 
-From the repository checkout, install BakeX in a Python 3.11+ virtual environment with `python -m pip install .`. Start by reading a small illustrative assessment. This path works offline after installation and needs neither a cloud account nor an OpenSCAP installation.
+Choose the task that matches your input. The [quick start](../README.md#quick-start) uses the released 0.11.0 package and the matching example files.
+
+| Input | First command | What the result means |
+|---|---|---|
+| Synthetic XML from the checkout | `bakex scan --results examples/scans/sample-cis-mapping.xml --pdf --label demo` | Replays two CIS recommendations. No live scan occurs. |
+| Authorized test guest | [`bakex scan local`](#local-guest-pdf) | Assesses the current guest with OpenSCAP and matching content. Review incomplete checks. |
+| Guest without OpenSCAP | [`bakex scan local --private --production-safe`](#private-linux-baseline) | Runs six baseline checks with limited scope. |
+| Powered-off disk | [`bakex scan --image disk.qcow2 --format qcow2`](#offline-linux-templates) | Three template checks by default. The separate offline CIS preview always has incomplete coverage. |
+
+Local scan reports are distinct from the [audit API’s SARIF export](api.md). Review the profile, evidence scope and result counts before relying on any report. For feedback, share only the OS version, BakeX version, command with placeholders, exit status and first confusing step. Avoid uploading reports or machine details.
+
+From the v0.11.0 repository checkout, install BakeX in a Python 3.11+ virtual environment with `python -m pip install 'bakex==0.11.0'`. Start by reading a small illustrative assessment. This path works offline after installation and needs neither a cloud account nor an OpenSCAP installation.
 
 ```sh
 bakex scan --results examples/scans/sample-xccdf.xml
