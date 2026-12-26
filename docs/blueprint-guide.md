@@ -25,8 +25,8 @@ target:
   instance_type: t3.medium
 
 compliance:
-  benchmark: xccdf_org.ssgproject.content_benchmark_AMAZON_LINUX_2023
-  profile: xccdf_org.ssgproject.content_profile_cis_server_l2
+  benchmark: xccdf_org.ssgproject.content_benchmark_AL-2023
+  profile: xccdf_org.ssgproject.content_profile_cis_server_l1
   datastream: /usr/share/xml/scap/ssg/content/ssg-al2023-ds.xml
   fail_on_findings: true
   severity_threshold: medium
@@ -82,8 +82,8 @@ users:
       ssh_authorized_keys: []
 
 compliance:
-  benchmark: xccdf_org.ssgproject.content_benchmark_AMAZON_LINUX_2023
-  profile: xccdf_org.ssgproject.content_profile_cis_server_l2
+  benchmark: xccdf_org.ssgproject.content_benchmark_AL-2023
+  profile: xccdf_org.ssgproject.content_profile_cis
   datastream: /usr/share/xml/scap/ssg/content/ssg-al2023-ds.xml
   fail_on_findings: true
   severity_threshold: medium         # critical | high | medium | low

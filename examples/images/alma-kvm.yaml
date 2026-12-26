@@ -1,0 +1,26 @@
+bakex_version: "0.6.0"
+kind: HardeningBlueprint
+metadata:
+  name: alma9-kvm
+  version: "1.0"
+target:
+  os: alma9
+  arch: x86_64
+  provider: kvm
+  base_image: alma9
+  output_format: qcow2
+hardening:
+  strategy: ansible-galaxy
+  role: auto
+  profile_tier: cis-l1
+  overrides:
+    # Key-only build account has no sudo password. Keep the CIS check in both scans.
+    - rule_id: rhel9cis_rule_5_2_4
+      enabled: false
+    # Use a unique authselect profile for this disposable local build.
+    - rule_id: rhel9cis_authselect_custom_profile_name
+      value: bakex-cis
+compliance:
+  benchmark: xccdf_org.ssgproject.content_benchmark_ALMALINUX-9
+  profile: xccdf_org.ssgproject.content_profile_cis_server_l1
+  datastream: /usr/share/xml/scap/ssg/content/ssg-almalinux9-ds.xml

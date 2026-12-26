@@ -98,32 +98,8 @@ jobs:
       # the two in step — see blueprints/CONTRIBUTING.md and the blueprint issues.
       - name: Validate blueprint schemas
         run: uv run bakex validate $(find blueprints -name '*.yaml' | sort)
-      - name: Check index.json consistency
-        run: |
-          uv run python - <<'EOF'
-          import json
-          import sys
-          from pathlib import Path
-
-          on_disk = {str(p.relative_to("blueprints")) for p in Path("blueprints").rglob("*.yaml")}
-          indexed = set(json.loads(Path("blueprints/index.json").read_text()))
-
-          missing_from_index = sorted(on_disk - indexed)
-          missing_on_disk = sorted(indexed - on_disk)
-
-          if missing_from_index:
-              print("Files on disk but missing from index.json:")
-              for f in missing_from_index:
-                  print(f"  {f}")
-          if missing_on_disk:
-              print("Entries in index.json with no file on disk:")
-              for f in missing_on_disk:
-                  print(f"  {f}")
-
-          if missing_from_index or missing_on_disk:
-              sys.exit(1)
-          print(f"index.json consistent with {len(on_disk)} blueprint files.")
-          EOF
+      - name: Check index.json consistency and catalog compatibility
+        run: uv run python scripts/check_blueprint_library.py
       - name: Check blueprints/ and profiles/templates/ are in sync
         run: |
           uv run python - <<'EOF'

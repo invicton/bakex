@@ -12,6 +12,21 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-12-24
+
+The [x86_64 KVM preview](docs/build-images.md#build-a-hardened-os-disk) covers Ubuntu 22.04 and AlmaLinux 9. Both retained blocking findings in local tests. Review the per-rule changes before deploying an image. The example blueprints keep enforcement enabled.
+
+- Add an x86_64 AlmaLinux 9 KVM example and native AlmaLinux 9 profile selection for local scans. Compare guest evidence before hardening and after a verified cold boot. Save per-rule changes and block incomplete enforced builds.
+- Correct Ubuntu 22.04 and RHEL 9 role tier variables, reject nonzero hardening exits and check downloaded base images before use. Require x86_64 or amd64 on the built-in KVM and AWS paths.
+- Remove SSH host keys and the saved systemd random seed before exporting KVM templates. Avoid creating empty shell history files during image cleanup. Restrict the build SSH port to loopback.
+- Check indexed community blueprints against the OS catalog in CI. Private CLI validation still accepts custom OS and provider names.
+- Align Ubuntu 22.04 and 24.04, Debian 12 and Amazon Linux 2023 benchmark IDs with ComplianceAsCode 0.1.81. Update the affected library files and bundled templates.
+
+## [0.10.0] — 2026-12-23
+
+- Show scan duration in PDF, JSON and text summaries for PDF scans. Opt in to recorded guest addresses with `--include-target-ip` for local or saved guest assessments. Private and offline scans reject this option.
+- Preview read-only CIS Level 1 Server scans for Ubuntu 22.04 and AlmaLinux 9 RAW and QCOW2 disks with `--profile cis-l1`. Save native OpenSCAP XML and linked PDF, JSON and text evidence. Mark offline coverage incomplete even when replaying a chroot assessment. The default image scan still checks three template hygiene rules.
+
 ## [0.9.0] — 2026-12-22
 
 - Add linked contents, a category chart, a numbered CIS index and XCCDF rule details to reports with matching CIS definitions. Render saved XML with `bakex scan --results FILE --pdf`. Preserve original scan times and distinguish individual rule totals from distinct recommendation counts.

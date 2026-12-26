@@ -405,15 +405,20 @@ class TestAuditorWebhookExcept:
                 coro.close()
             raise RuntimeError("no loop")
 
-        with patch("bakex.core.auditor._persist_jobs"):
-            with patch("asyncio.create_task", side_effect=_close_and_raise):
-                job = await run_audit(
-                    profile=profile,
-                    target_host="10.0.0.1",
-                    ssh_user="ubuntu",
-                    output_dir=Path("/tmp"),
-                )
-
+        # This exercises webhook failure handling, even if an earlier test
+        # registered a real provider. Never dispatch a cloud or SSH audit.
+        with (
+            patch("bakex.core.auditor._persist_jobs"),
+            patch("bakex.core.auditor.registry.get", side_effect=RuntimeError("test provider unavailable")),
+            patch("asyncio.create_task", side_effect=_close_and_raise) as create_task,
+        ):
+            job = await run_audit(
+                profile=profile,
+                target_host="example.invalid",
+                ssh_user="ubuntu",
+                output_dir=Path("/tmp"),
+            )
+        create_task.assert_called_once()
         assert job.status == AuditStatus.FAILED
 
 

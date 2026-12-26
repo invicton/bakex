@@ -427,9 +427,14 @@ async def test_get_scan_report_complete_job_returns_artifact():
 
 
 @pytest.mark.anyio
-async def test_start_build_creates_job():
-    with patch("bakex.core.agent.asyncio.create_task"):
+async def test_start_build_creates_job(monkeypatch):
+    from bakex.core import builder
+
+    monkeypatch.setattr(builder, "_jobs", {})
+    # Close the unscheduled coroutine so the test never runs a provider.
+    with patch("bakex.core.agent.asyncio.create_task", side_effect=lambda coro: coro.close()) as schedule:
         result = await _start_build(_VALID_YAML, "aws")
+    schedule.assert_called_once()
     assert "job_id" in result
     assert result["status"] == "pending"
 

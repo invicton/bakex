@@ -14,6 +14,22 @@ import pytest
 _KVM_PATH = Path(__file__).parent.parent.parent / "plugins" / "providers" / "kvm.py"
 
 
+SCAN = {
+    "os": "ubuntu22.04",
+    "profile": "xccdf_profile",
+    "benchmark": "bench",
+    "datastream": "/path/to/ds.xml",
+}
+
+
+def _xml(status="pass", profile="xccdf_profile"):
+    return (
+        '<TestResult xmlns="http://checklists.nist.gov/xccdf/1.2">'
+        f'<benchmark id="bench"/><profile idref="{profile}"/>'
+        f'<rule-result idref="test" severity="high"><result>{status}</result></rule-result></TestResult>'
+    )
+
+
 def _load_kvm():
     spec = importlib.util.spec_from_file_location("kvm_provider", _KVM_PATH)
     mod = importlib.util.module_from_spec(spec)
@@ -125,6 +141,8 @@ def mocked_build_env(kvm, tmp_path, monkeypatch):
     # The binary preflight would fail on hosts without qemu (e.g. CI runners);
     # these tests exercise the build flow against fakes, not host readiness.
     monkeypatch.setattr(kvm, "_require_binaries", lambda: None)
+    monkeypatch.setattr(kvm, "_guest_identity", MagicMock(side_effect=["one", "two"]))
+    monkeypatch.setattr(kvm.qemu, "wait_for_ssh_ready", MagicMock())
 
     base_image = tmp_path / "base.qcow2"
     base_image.write_bytes(b"fake-base-image")
@@ -157,13 +175,9 @@ def mocked_build_env(kvm, tmp_path, monkeypatch):
         patch.object(kvm.utils, "run_prehard_ansible_remote"),
         patch.object(kvm.utils, "run_hardening_remote") as mock_harden,
         patch.object(kvm.utils, "install_oscap_on_remote"),
-        patch.object(
-            kvm.utils,
-            "run_oscap_remote",
-            return_value='<TestResult xmlns="http://checklists.nist.gov/xccdf/1.2"><rule-result idref="test"><result>pass</result></rule-result></TestResult>',
-        ),
+        patch.object(kvm.utils, "run_oscap_remote", return_value=_xml()),
         patch.object(kvm.utils, "cleanup_instance_history_remote"),
-        patch.object(kvm.utils, "run_remote_cmd"),
+        patch.object(kvm.utils, "run_remote_cmd", return_value=(0, "a" * 64 + "  file", "")),
     ):
         yield {
             "create_overlay": mock_create_overlay,
@@ -177,7 +191,7 @@ def mocked_build_env(kvm, tmp_path, monkeypatch):
 def test_execute_build_returns_qcow2_artifact(kvm, mocked_build_env, tmp_path):
     result = kvm.execute_build(
         {
-            "os": "ubuntu22.04",
+            **SCAN,
             "base_image": "ubuntu22.04",
             "profile_name": "test-profile",
             "profile_version": "1.0.0",
@@ -199,7 +213,7 @@ def test_execute_build_returns_qcow2_artifact(kvm, mocked_build_env, tmp_path):
 def test_execute_build_converts_to_raw_when_requested(kvm, mocked_build_env):
     result = kvm.execute_build(
         {
-            "os": "ubuntu22.04",
+            **SCAN,
             "base_image": "ubuntu22.04",
             "profile_name": "test-profile",
             "profile_version": "1.0.0",
@@ -213,13 +227,13 @@ def test_execute_build_converts_to_raw_when_requested(kvm, mocked_build_env):
 
 def test_execute_build_rejects_invalid_output_format(kvm, mocked_build_env):
     with pytest.raises(ValueError, match="output_format"):
-        kvm.execute_build({"os": "ubuntu22.04", "output_format": "vmdk"})
+        kvm.execute_build({**SCAN, "output_format": "vmdk"})
 
 
 def test_execute_build_passes_root_volume_size_to_overlay(kvm, mocked_build_env):
     kvm.execute_build(
         {
-            "os": "ubuntu22.04",
+            **SCAN,
             "base_image": "ubuntu22.04",
             "hardening": {},
             "root_volume_size_gb": 30,
@@ -232,7 +246,7 @@ def test_execute_build_passes_root_volume_size_to_overlay(kvm, mocked_build_env)
 def test_execute_build_terminates_qemu_on_failure(kvm, mocked_build_env):
     mocked_build_env["run_hardening_remote"].side_effect = RuntimeError("hardening blew up")
     with pytest.raises(RuntimeError, match="hardening blew up"):
-        kvm.execute_build({"os": "ubuntu22.04", "base_image": "ubuntu22.04", "hardening": {}})
+        kvm.execute_build({**SCAN, "base_image": "ubuntu22.04", "hardening": {}})
     mocked_build_env["terminate_qemu"].assert_called_once()
 
 
@@ -250,13 +264,128 @@ def test_kvm_provider_loaded_as_subprocess():
 
 
 def test_kvm_rejects_high_finding_before_disk_export(kvm, mocked_build_env):
-    kvm.utils.run_oscap_remote.return_value = (
-        '<TestResult xmlns="http://checklists.nist.gov/xccdf/1.2">'
-        '<rule-result idref="test" severity="high"><result>fail</result></rule-result></TestResult>'
-    )
+    kvm.utils.run_oscap_remote.return_value = _xml("fail")
     with pytest.raises(RuntimeError, match="Compliance gate failed"):
-        kvm.execute_build({"fail_on_findings": True})
+        kvm.execute_build({**SCAN, "fail_on_findings": True})
     assert not list(kvm._BUILDS_DIR.rglob("*.qcow2"))
     assert len(list(kvm._BUILDS_DIR.rglob("scan.xml"))) == 1
     mocked_build_env["export_disk"].assert_not_called()
     mocked_build_env["terminate_qemu"].assert_called_once()
+
+
+def test_before_after_and_reboot(kvm, mocked_build_env):
+    kvm.utils.run_oscap_remote.side_effect = [_xml("fail"), _xml()]
+    result = kvm.execute_build(SCAN)
+    compliance = result["metadata"]["compliance"]
+    comparison = json.loads(Path(compliance["comparison"]).read_text())
+    assert comparison["before"] == {"fail": 1}
+    assert comparison["after"] == {"pass": 1}
+    assert comparison["changes"] == [{"rule": "test", "before": "fail", "after": "pass"}]
+    assert not comparison["blocking_rules"]
+    assert comparison["enforced"] is True
+    assert mocked_build_env["launch_qemu"].call_count == 2
+    assert [call.kwargs["timeout"] for call in kvm.qemu.wait_for_ssh_ready.call_args_list] == [
+        kvm._SSH_WAIT_TIMEOUT,
+        kvm._SSH_WAIT_TIMEOUT,
+    ]
+    assert kvm.qemu.wait_for_process_exit.call_count == 2
+    assert kvm.utils.run_hardening_remote.call_count == 1
+    assert kvm.utils.run_hardening_remote.call_args.kwargs["extra_vars"] == {"ansible_user": "ubuntu"}
+    # A direct poweroff may kill SSH before it acknowledges cleanup.
+    shutdown = [call.args[3] for call in kvm.utils.run_remote_cmd.call_args_list if "poweroff" in call.args[3]]
+    assert len(shutdown) == 2 and all("systemd-run --on-active=" in cmd for cmd in shutdown)
+    assert "bakex-ephemeral-build" in shutdown[1]
+    stop = "systemctl stop systemd-random-seed.service"
+    remove = "rm -f /var/lib/systemd/random-seed"
+    assert stop not in shutdown[0] and remove not in shutdown[0]
+    assert shutdown[1].index(stop) < shutdown[1].index(remove) < shutdown[1].index("systemd-run")
+
+
+def test_same_boot_blocks_export(kvm, mocked_build_env):
+    kvm._guest_identity.side_effect = ["same", "same"]
+    with pytest.raises(RuntimeError, match="boot ID"):
+        kvm.execute_build(SCAN)
+    mocked_build_env["export_disk"].assert_not_called()
+
+
+def test_content_changed_blocks_export(kvm, mocked_build_env):
+    kvm.utils.run_remote_cmd.side_effect = [(0, "a" * 64, ""), (0, "", ""), (0, "b" * 64, "")]
+    with pytest.raises(RuntimeError, match="content changed"):
+        kvm.execute_build(SCAN)
+    mocked_build_env["export_disk"].assert_not_called()
+
+
+@pytest.mark.parametrize("stage", [[False], [True, False]])
+def test_unclean_shutdown_never_exports(kvm, mocked_build_env, stage):
+    kvm.qemu.wait_for_process_exit.side_effect = stage
+    with pytest.raises(RuntimeError, match="shutdown|shut down"):
+        kvm.execute_build(SCAN)
+    mocked_build_env["export_disk"].assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "evidence",
+    [
+        _xml(profile="other"),
+        _xml().replace('id="bench"', 'id="wrong"'),
+        _xml("notapplicable"),
+        _xml("approved_exception"),
+        _xml("unexpected"),
+        _xml().replace("</result>", "</result><result>fail</result>"),
+        _xml().replace('idref="test"', 'idref="other"'),
+    ],
+)
+def test_wrong_or_missing_evidence_even_in_report_mode(kvm, mocked_build_env, evidence):
+    kvm.utils.run_oscap_remote.side_effect = [_xml(), evidence]
+    with pytest.raises(RuntimeError):
+        kvm.execute_build({**SCAN, "fail_on_findings": False})
+    mocked_build_env["export_disk"].assert_not_called()
+
+
+@pytest.mark.parametrize("status", ["notchecked", "error", "unknown", "informational", "notselected"])
+def test_incomplete_scan_blocks_enforced_export(kvm, mocked_build_env, status):
+    def two_results(result):
+        return _xml().replace(
+            "</TestResult>", f'<rule-result idref="second"><result>{result}</result></rule-result></TestResult>'
+        )
+
+    kvm.utils.run_oscap_remote.side_effect = [two_results("pass"), two_results(status)]
+    with pytest.raises(RuntimeError, match="Compliance gate"):
+        kvm.execute_build(SCAN)
+    mocked_build_env["export_disk"].assert_not_called()
+
+
+def test_arm_build_rejected_before_creating_overlay(kvm, mocked_build_env):
+    with pytest.raises(ValueError, match="x86_64"):
+        kvm.execute_build({**SCAN, "arch": "aarch64"})
+    mocked_build_env["create_overlay"].assert_not_called()
+
+
+def test_report_only_retains_failures(kvm, mocked_build_env):
+    kvm.utils.run_oscap_remote.side_effect = [_xml(), _xml("fail")]
+    result = kvm.execute_build({**SCAN, "fail_on_findings": False})
+    assert result["metadata"]["compliance"]["blocking_rules"] == 1
+    assert result["metadata"]["compliance"]["enforced"] is False
+    mocked_build_env["export_disk"].assert_called_once()
+
+
+@pytest.mark.parametrize(("os_name", "actual"), [("ubuntu22.04", "ubuntu 22.04"), ("alma9", "almalinux 9.9")])
+def test_guest_check(kvm, os_name, actual, tmp_path):
+    with patch.object(kvm.utils, "run_remote_cmd") as run:
+        run.return_value = (0, f"{actual} x86_64 boot-id", "")
+        assert kvm._guest_identity("user", tmp_path, 1234, os_name) == "boot-id"
+        for other in [f"{actual} aarch64", "almalinux 10.3 x86_64", "ubuntu 26.04 x86_64"]:
+            run.return_value = (0, f"{other} boot-id", "")
+            with pytest.raises(RuntimeError, match="Expected"):
+                kvm._guest_identity("user", tmp_path, 1234, os_name)
+
+
+def test_only_blueprint_can_mark_approved_exception(kvm):
+    params = {**SCAN, "controls": {"test": {"enabled": False, "justification": "Local lab exception"}}}
+    before = kvm._assessment(_xml("pass"), params)
+    after = kvm._assessment(_xml("fail"), params)
+    comparison = kvm._compare(before, after, params)
+    assert comparison["after"] == {"approved_exception": 1}
+    assert comparison["blocking_rules"] == []
+    with pytest.raises(RuntimeError, match="Invalid"):
+        kvm._assessment(_xml("approved_exception"), params)

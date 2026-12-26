@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from ipaddress import IPv6Address, ip_address
 from pathlib import Path
 
 from bakex.openscap.benchmark import enrich
@@ -24,7 +25,35 @@ RESULT_NOT_APPLICABLE = "notapplicable"
 RESULT_ERROR = "error"
 
 
-def parse_arf(arf_path: Path, *, require_single: bool = False) -> dict:
+def _target_ip(result: ET.Element, facts: list[ET.Element]) -> str | None:
+    """Read one address from this assessment only. Never resolve a name on the renderer."""
+    candidates = result.findall("xccdf:target-address", _NS)
+    names = {"urn:xccdf:fact:asset:identifier:ipv4", "urn:xccdf:fact:asset:identifier:ipv6"}
+    candidates.extend(fact for fact in facts if fact.get("name") in names)
+    ipv6 = None
+    for item in candidates:
+        raw = (item.text or "").strip()
+        if "%" in raw:  # Avoid copying interface names or zone IDs.
+            continue
+        try:
+            addr = ip_address(raw)
+        except ValueError:
+            continue
+        if isinstance(addr, IPv6Address) and addr.ipv4_mapped:
+            addr = addr.ipv4_mapped
+        if addr.is_loopback or addr.is_unspecified or addr.is_link_local or addr.is_multicast:
+            continue
+        if addr.version == 4:
+            if not addr.is_reserved:
+                return str(addr)
+        elif ipv6 is None:
+            ipv6 = str(addr)
+    return ipv6
+
+
+def parse_arf(
+    arf_path: Path, *, require_single: bool = False, expected_root: Path | None = None, include_target_ip: bool = False
+) -> dict:
     """Parse an ARF XML file and return a summary dict.
 
     Returns:
@@ -72,6 +101,19 @@ def parse_arf(arf_path: Path, *, require_single: bool = False) -> dict:
         "rules": rules,
         "counts": counts,
     }
+    facts = test_result.findall("xccdf:target-facts/xccdf:fact", _NS)
+    identifiers = [f.text or "" for f in facts if f.get("name") == "urn:xccdf:fact:identifier"]
+    if expected_root is not None and identifiers != [f"chroot://{expected_root}"]:
+        raise ValueError("OpenSCAP did not identify the expected offline filesystem")
+    if any(identifier.startswith("chroot://") for identifier in identifiers):
+        report["offline"] = True
+        report["scanner_version"] = next(
+            (f.text for f in facts if f.get("name") == "urn:xccdf:fact:scanner:version" and f.text), "unknown"
+        )
+    if include_target_ip:
+        if report.get("offline"):
+            raise ValueError("An offline filesystem has no running VM IP. Omit --include-target-ip.")
+        report["target_ip"] = _target_ip(test_result, facts)
     enrich(report, root, result=test_result)
     return report
 

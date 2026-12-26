@@ -139,26 +139,26 @@ class TestTierExtraVars:
 
     def test_cis_l1_ubuntu22_level1_true(self):
         vars_ = utils.tier_extra_vars("cis-l1", "UBUNTU22_CIS")
-        assert vars_.get("ubuntu22cis_level1") is True
+        assert vars_.get("ubtu22cis_level_1") is True
 
     def test_cis_l1_ubuntu22_level2_false(self):
         vars_ = utils.tier_extra_vars("cis-l1", "UBUNTU22_CIS")
-        assert vars_.get("ubuntu22cis_level2") is False
+        assert vars_.get("ubtu22cis_level_2") is False
 
     def test_cis_l2_ubuntu22_both_true(self):
         vars_ = utils.tier_extra_vars("cis-l2", "UBUNTU22_CIS")
-        assert vars_.get("ubuntu22cis_level1") is True
-        assert vars_.get("ubuntu22cis_level2") is True
+        assert vars_.get("ubtu22cis_level_1") is True
+        assert vars_.get("ubtu22cis_level_2") is True
 
     def test_cis_l1_rhel9_vars_correct(self):
         vars_ = utils.tier_extra_vars("cis-l1", "RHEL9_CIS")
-        assert vars_.get("rhel9cis_level1") is True
-        assert vars_.get("rhel9cis_level2") is False
+        assert vars_.get("rhel9cis_level_1") is True
+        assert vars_.get("rhel9cis_level_2") is False
 
     def test_cis_l2_rhel9_both_true(self):
         vars_ = utils.tier_extra_vars("cis-l2", "RHEL9_CIS")
-        assert vars_.get("rhel9cis_level1") is True
-        assert vars_.get("rhel9cis_level2") is True
+        assert vars_.get("rhel9cis_level_1") is True
+        assert vars_.get("rhel9cis_level_2") is True
 
     def test_namespaced_role_stripped(self):
         """ansible-lockdown.UBUNTU22_CIS should resolve same as UBUNTU22_CIS."""
@@ -250,14 +250,10 @@ class TestRunRemoteCmd:
             with pytest.raises(RuntimeError, match="Remote command failed"):
                 utils.run_remote_cmd("host", "user", key, "sudo cmd", check=True)
 
-    def test_exit_code_2_allowed_for_oscap(self, tmp_path):
-        """oscap exits 2 when findings exist — must not raise."""
-        key = tmp_path / "key"
-        key.write_text("fake-key")
-        with patch("subprocess.run", return_value=self._make_proc(2, "<xml/>", "")):
-            rc, out, _ = utils.run_remote_cmd("host", "user", key, "oscap eval ...", check=True)
-        assert rc == 2
-        assert "<xml/>" in out
+    def test_ansible_failure_is_not_a_scan_with_findings(self, tmp_path):
+        with patch("subprocess.run", return_value=self._make_proc(2, "", "")):
+            with pytest.raises(RuntimeError, match="exit 2"):
+                utils.run_remote_cmd("host", "user", tmp_path / "key", "ansible-playbook site.yml")
 
     def test_check_false_does_not_raise_on_nonzero(self, tmp_path):
         key = tmp_path / "key"
@@ -366,13 +362,21 @@ class TestRunHardeningRemoteVersionPinning:
 # against a local KVM guest.
 
 
+def test_image_cleanup_does_not_create_shell_history(tmp_path):
+    with patch("_provider_utils.run_remote_cmd") as run:
+        utils.cleanup_instance_history_remote("localhost", "ubuntu", tmp_path / "key")
+    script = run.call_args.args[3]
+    assert "find /root /home -type f -name .bash_history -delete" in script
+    assert script.count(".bash_history") == 1
+
+
 class TestInstallOscapOnRemote:
     def test_debian_family_installs_openscap_scanner_alone(self, tmp_path):
         with patch("_provider_utils.run_remote_cmd") as mock_run:
             mock_run.return_value = (0, "", "")
             utils.install_oscap_on_remote("127.0.0.1", "ubuntu", tmp_path / "key")
         script = mock_run.call_args[0][3]
-        assert "apt-get install -y openscap-scanner 2>&1;" in script
+        assert "apt-get install -y openscap-scanner) 2>&1;" in script
         assert "ssg-debderived" not in script
 
     def test_rhel_family_still_installs_scap_security_guide(self, tmp_path):
@@ -406,6 +410,14 @@ class TestInstallOscapOnRemote:
                 datastream="/usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml",
             )
         mock_fallback.assert_not_called()
+
+    def test_datastream_probe_keeps_path_as_one_argument(self, tmp_path):
+        import shlex
+
+        path = "/opt/SCAP content/guest's profile.xml"
+        with patch("_provider_utils.run_remote_cmd", return_value=(0, "", "")) as run:
+            utils.install_oscap_on_remote("localhost", "ubuntu", tmp_path / "key", datastream=path)
+        assert shlex.split(run.call_args.args[3]) == ["test", "-f", path]
 
     def test_datastream_missing_triggers_fallback_download_and_upload(self, tmp_path):
         ds_path = "/usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml"
@@ -570,3 +582,17 @@ class TestRunOscapRemote:
         with patch("_provider_utils.run_remote_cmd", return_value=(0, "<xccdf>results</xccdf>", "")):
             result = utils.run_oscap_remote("127.0.0.1", "ubuntu", tmp_path / "key", "profile-id", "/some/ds.xml")
         assert result == "<xccdf>results</xccdf>"
+
+
+def test_alma_auto_role_prerequisites_and_vars(tmp_path):
+    import base64
+    import json
+
+    with patch.object(utils, "run_remote_cmd") as run:
+        utils.run_hardening_remote("localhost", "almalinux", tmp_path / "key", "alma9", {"profile_tier": "cis-l1"})
+    commands = [c.args[3] for c in run.call_args_list]
+    assert any("collection install community.general:" in c and "ansible.posix:" in c for c in commands)
+    assert any("ansible-lockdown.rhel9_cis,2.2.0" in c for c in commands)
+    encoded = next(c for c in commands if "tee /tmp/bakex-extravars" in c).split("'")[1]
+    variables = json.loads(base64.b64decode(encoded))
+    assert variables == {"rhel9cis_level_1": True, "rhel9cis_level_2": False}

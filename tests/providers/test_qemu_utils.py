@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import subprocess
 import sys
@@ -58,7 +59,9 @@ def test_resolve_base_image_downloads_and_caches(qemu, tmp_path, monkeypatch):
 
     with (
         patch.object(qemu.urllib.request, "urlretrieve", side_effect=fake_urlretrieve),
-        patch.object(qemu, "_fetch_expected_checksum", return_value=None),
+        patch.object(
+            qemu, "_fetch_expected_checksum", return_value=hashlib.sha256(b"fake downloaded image content").hexdigest()
+        ),
     ):
         result = qemu.resolve_base_image("", "ubuntu22.04", cache_dir)
 
@@ -78,7 +81,7 @@ def test_resolve_base_image_uses_cache_on_second_call(qemu, tmp_path, monkeypatc
 
     with (
         patch.object(qemu.urllib.request, "urlretrieve", side_effect=fake_urlretrieve),
-        patch.object(qemu, "_fetch_expected_checksum", return_value=None),
+        patch.object(qemu, "_fetch_expected_checksum", return_value=hashlib.sha256(b"fake image").hexdigest()),
     ):
         qemu.resolve_base_image("", "ubuntu22.04", cache_dir)
         qemu.resolve_base_image("", "ubuntu22.04", cache_dir)
@@ -106,8 +109,6 @@ def test_resolve_base_image_checksum_match_succeeds(qemu, tmp_path):
 
     def fake_urlretrieve(url, dest):
         Path(dest).write_bytes(content)
-
-    import hashlib
 
     expected = hashlib.sha256(content).hexdigest()
     with (
@@ -279,7 +280,7 @@ def test_launch_qemu_forwards_ssh_port(qemu, tmp_path):
     with patch.object(qemu.subprocess, "Popen") as mock_popen:
         qemu.launch_qemu(tmp_path / "o.qcow2", tmp_path / "s.iso", 45678, tmp_path / "serial.log")
     args = mock_popen.call_args[0][0]
-    assert any("hostfwd=tcp::45678-:22" in a for a in args if isinstance(a, str))
+    assert any("hostfwd=tcp:127.0.0.1:45678-:22" in a for a in args if isinstance(a, str))
 
 
 def test_terminate_qemu_noop_if_already_exited(qemu):
@@ -344,3 +345,52 @@ def test_wait_for_ssh_ready_raises_timeout_error_eventually(qemu, tmp_path):
     with patch("_provider_utils.run_remote_cmd", side_effect=RuntimeError("still not ready")):
         with pytest.raises(TimeoutError, match="did not become truly ready"):
             qemu.wait_for_ssh_ready("127.0.0.1", "ubuntu", tmp_path / "key", port=2222, timeout=0.2, interval=0.05)
+
+
+def test_missing_checksum_blocks_image_download(qemu, tmp_path):
+    with (
+        patch.object(qemu, "_fetch_expected_checksum", return_value=None),
+        patch.object(qemu.urllib.request, "urlretrieve") as download,
+    ):
+        with pytest.raises(qemu.BaseImageError, match="Missing publisher"):
+            qemu.resolve_base_image("ubuntu22.04", "ubuntu22.04", tmp_path)
+        download.assert_not_called()
+
+
+def test_alma_pinned_digest_and_cache_integrity(qemu, tmp_path, monkeypatch):
+    source = qemu._BASE_IMAGE_SOURCES["alma9"]
+    assert "x86_64" in source["url"] and len(source["sha256"]) == 64
+    monkeypatch.setitem(source, "sha256", hashlib.sha256(b"original").hexdigest())
+    with patch.object(qemu.urllib.request, "urlretrieve", side_effect=lambda url, dest: dest.write_bytes(b"original")):
+        path = qemu.resolve_base_image("alma9", "alma9", tmp_path)
+    path.write_bytes(b"unexpected")
+    with pytest.raises(qemu.BaseImageError, match="checksum mismatch"):
+        qemu.resolve_base_image("alma9", "alma9", tmp_path)
+
+
+def test_missing_local_path_never_falls_back_to_download(qemu, tmp_path):
+    with pytest.raises(qemu.BaseImageError, match="does not exist"):
+        qemu.resolve_base_image("/missing/base.qcow2", "alma9", tmp_path)
+
+
+def test_nonzero_qemu_exit_is_unclean(qemu):
+    proc = MagicMock()
+    proc.wait.return_value = 1
+    assert not qemu.wait_for_process_exit(proc)
+
+
+def test_debian_download_checks_sha512_and_caches_sha256(qemu, tmp_path):
+    content = b"Debian QCOW2 fixture"
+
+    def download(url, dest):
+        Path(dest).write_bytes(content)
+
+    with (
+        patch.object(qemu.urllib.request, "urlretrieve", side_effect=download) as fetch,
+        patch.object(qemu, "_fetch_expected_checksum", return_value=hashlib.sha512(content).hexdigest()),
+    ):
+        image = qemu.resolve_base_image("", "debian12", tmp_path)
+        digest = image.with_suffix(image.suffix + ".sha256").read_text().strip()
+        assert digest == hashlib.sha256(content).hexdigest()
+        assert qemu.resolve_base_image("", "debian12", tmp_path) == image
+        fetch.assert_called_once()

@@ -33,6 +33,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
+import shlex
 import sys
 import tempfile
 import uuid
@@ -51,7 +53,9 @@ _LOCAL_IMAGES_DIR = Path("data/local-images")
 _BUILDS_DIR = Path("data/builds")
 
 _SSH_WAIT_TIMEOUT = 300
-_SHUTDOWN_TIMEOUT = 60
+_SHUTDOWN_TIMEOUT = 120
+# Let SSH acknowledge all preceding commands before systemd terminates its session.
+_POWEROFF = "sudo systemd-run --on-active=3s /usr/bin/systemctl --no-block poweroff"
 
 
 # ---------------------------------------------------------------------------
@@ -103,6 +107,127 @@ def test_connection(params: dict) -> dict:
     }
 
 
+def _guest_identity(user: str, key: Path, port: int, os_name: str) -> str:
+    """Check the actual guest before modifying it and again after the cold boot."""
+    command = (
+        '. /etc/os-release && printf "%s %s %s %s\\n" "$ID" "$VERSION_ID" '
+        '"$(uname -m)" "$(cat /proc/sys/kernel/random/boot_id)"'
+    )
+    _, output, _ = utils.run_remote_cmd("127.0.0.1", user, key, command, port=port)
+    distro, version, arch, boot_id = output.strip().split()
+    expected = {
+        "ubuntu22.04": ("ubuntu", "22.04"),
+        "ubuntu24.04": ("ubuntu", "24.04"),
+        "debian12": ("debian", "12"),
+        "alma9": ("almalinux", "9"),
+    }
+    if distro in ("almalinux", "debian"):
+        version = version.split(".")[0]
+    if arch != "x86_64" or expected.get(os_name) != (distro, version):
+        raise RuntimeError(f"Expected {os_name} x86_64, found {distro} {version} {arch}")
+    return boot_id
+
+
+def _assessment(xml: str, params: dict) -> dict:
+    """Reject unrelated, ambiguous or empty XCCDF evidence even in report-only builds."""
+    from xml.etree import ElementTree as ET
+
+    from bakex.core.parser import SCAPParser
+
+    ns = "{http://checklists.nist.gov/xccdf/1.2}"
+    root = ET.fromstring(xml)
+    results = list(root.iter(ns + "TestResult"))
+    if len(results) != 1 or root.tag not in (ns + "Benchmark", ns + "TestResult"):
+        raise RuntimeError("Expected one XCCDF assessment")
+    profiles = results[0].findall(ns + "profile")
+    if len(profiles) != 1 or profiles[0].get("idref") != params["profile"]:
+        raise RuntimeError("Unexpected OpenSCAP profile")
+    refs = results[0].findall(ns + "benchmark")
+    ids = [ref.get("id") for ref in refs if ref.get("id")]
+    if root.tag == ns + "Benchmark":
+        ids.append(root.get("id"))
+    if len(refs) > 1 or set(ids) != {params["benchmark"]}:
+        raise RuntimeError("Unexpected OpenSCAP benchmark")
+    # Exceptions must originate in the blueprint, never in the scanner XML.
+    outcomes = {
+        "pass",
+        "fail",
+        "error",
+        "unknown",
+        "notapplicable",
+        "notchecked",
+        "notselected",
+        "informational",
+        "fixed",
+    }
+    for rule in results[0].findall(ns + "rule-result"):
+        values = rule.findall(ns + "result")
+        if len(values) != 1 or (values[0].text or "").strip() not in outcomes:
+            raise RuntimeError("Invalid or ambiguous rule result in XCCDF evidence")
+    report = SCAPParser.parse_report(xml, {"controls": params.get("controls", {})})
+    rules = {}
+    for finding in report["findings"]:
+        rule = finding["scap_id"]
+        if not rule or rule in rules:
+            raise RuntimeError("Missing or duplicate rule ID in XCCDF evidence")
+        rules[rule] = finding
+    if not any(r["status"] in ("pass", "fail", "approved_exception") for r in rules.values()):
+        raise RuntimeError("No evaluated rules in OpenSCAP assessment")
+    return rules
+
+
+def _compare(before: dict, after: dict, params: dict) -> dict:
+    from collections import Counter
+
+    levels = ["low", "medium", "high", "critical"]
+    threshold = params.get("severity_threshold", "medium")
+    allowed = levels[: levels.index(threshold)]
+    if before.keys() != after.keys():
+        raise RuntimeError("Rule inventory changed between scans")
+    changed, blocked = [], []
+    for rule, finding in after.items():
+        old, new = before[rule]["status"], finding["status"]
+        if old != new:
+            changed.append({"rule": rule, "before": old, "after": new})
+        if (
+            (new == "fail" and finding["severity"] not in allowed)
+            or new not in {"pass", "fail", "approved_exception", "notselected", "notapplicable"}
+            or (new == "notselected" and old != new)
+        ):
+            blocked.append(rule)
+    return {
+        "os": params["os"],
+        "architecture": "x86_64",
+        "benchmark": params["benchmark"],
+        "profile": params["profile"],
+        "severity_threshold": threshold,
+        "enforced": params.get("fail_on_findings", True),
+        "before": dict(Counter(f["status"] for f in before.values())),
+        "after": dict(Counter(f["status"] for f in after.values())),
+        "changes": changed,
+        "blocking_rules": blocked,
+    }
+
+
+def _prepare_template(user: str, key: Path, port: int) -> None:
+    """Reset identity on the disposable guest and schedule a clean shutdown."""
+    utils.cleanup_instance_history_remote("127.0.0.1", user, key, port=port)
+
+    logger.info("Shutting down guest cleanly…")
+    # Remove the build key in this final SSH session. Cloud-init
+    # will provision fresh machine identity and access on first boot.
+    cleanup = (
+        "sudo cloud-init clean --logs --machine-id && "
+        # Stopping the service saves a final seed. Remove it afterwards
+        # so poweroff cannot persist the same seed into every clone.
+        "sudo systemctl stop systemd-random-seed.service && "
+        "sudo rm -f /var/lib/systemd/random-seed /etc/ssh/ssh_host_* && "
+        "sudo test ! -e /var/lib/systemd/random-seed && "
+        "sed -i '/bakex-ephemeral-build$/d' ~/.ssh/authorized_keys && " + _POWEROFF
+    )
+    utils.run_remote_cmd("127.0.0.1", user, key, cleanup, timeout=30, port=port)
+
+
 def execute_build(params: dict) -> dict:
     """Boot a base image locally, harden it, scan it, and snapshot to qcow2/raw.
 
@@ -133,6 +258,16 @@ def execute_build(params: dict) -> dict:
     output_format = (params.get("output_format") or "qcow2").lower()
     if output_format not in ("qcow2", "raw"):
         raise ValueError(f"output_format must be 'qcow2' or 'raw', got {output_format!r}")
+
+    if (
+        not params.get("benchmark")
+        or not profile_id
+        or not re.fullmatch(r"/[A-Za-z0-9._/-]+", datastream)
+        or ".." in Path(datastream).parts
+    ):
+        raise ValueError("Provide a benchmark, profile and absolute guest datastream path")
+    if params.get("severity_threshold", "medium") not in ("low", "medium", "high", "critical"):
+        raise ValueError("Invalid KVM severity threshold")
 
     memory_mb = int(credentials.get("memory_mb") or 2048)
     cpus = int(credentials.get("cpus") or 2)
@@ -169,52 +304,71 @@ def execute_build(params: dict) -> dict:
             # resets the first few connections while it finishes starting up
             # (regenerating host keys, etc.), with an inconsistent error each
             # time. Retry unconditionally until a real command succeeds.
-            qemu.wait_for_ssh_ready(host_ip, ssh_user, key_path, port=ssh_port, timeout=120)
+            qemu.wait_for_ssh_ready(host_ip, ssh_user, key_path, port=ssh_port, timeout=_SSH_WAIT_TIMEOUT)
             utils.wait_for_cloud_init(host_ip, ssh_user, key_path, timeout=180, port=ssh_port)
 
-            if prehard_playbook_yaml:
-                logger.info("Applying pre-hardening configuration…")
-                utils.install_ansible_on_remote(host_ip, ssh_user, key_path, port=ssh_port)
-                utils.run_prehard_ansible_remote(host_ip, ssh_user, key_path, prehard_playbook_yaml, port=ssh_port)
-
-            logger.info("Running compliance hardening…")
-            utils.install_ansible_on_remote(host_ip, ssh_user, key_path, port=ssh_port)
-            utils.run_hardening_remote(host_ip, ssh_user, key_path, os_name, hardening_config, port=ssh_port)
-
-            logger.info("Running OpenSCAP scan…")
+            first_boot = _guest_identity(ssh_user, key_path, ssh_port, os_name)
+            logger.info("Collecting baseline OpenSCAP evidence…")
             utils.install_oscap_on_remote(
                 host_ip, ssh_user, key_path, os_name=os_name, datastream=datastream, port=ssh_port
             )
-            xml = utils.run_oscap_remote(host_ip, ssh_user, key_path, profile_id, datastream, port=ssh_port)
-            (build_dir / "scan.xml").write_text(xml)
-            from bakex.core.parser import SCAPParser
 
-            report = SCAPParser.parse_report(xml, {"controls": params.get("controls", {})})
-            findings = report["findings"]
-            if not any(f["status"] in ("pass", "fail", "approved_exception") for f in findings):
-                raise RuntimeError(f"No evaluated rules in {build_dir / 'scan.xml'}")
-            if params.get("fail_on_findings"):
-                levels = ["low", "medium", "high", "critical"]
-                threshold = levels.index(params.get("severity_threshold", "medium"))
-                if any(
-                    f["status"] in ("error", "unknown")
-                    or (f["status"] == "fail" and f["severity"] not in levels[:threshold])
-                    for f in findings
-                ):
-                    raise RuntimeError(f"Compliance gate failed. See {build_dir / 'scan.xml'}")
+            def content_digest() -> str:
+                _, stdout, _ = utils.run_remote_cmd(
+                    host_ip, ssh_user, key_path, f"sudo sha256sum -- {shlex.quote(datastream)}", port=ssh_port
+                )
+                digest = stdout.partition(" ")[0]
+                if not re.fullmatch("[a-f0-9]{64}", digest):
+                    raise RuntimeError("Missing guest SCAP content digest")
+                return digest
 
-            utils.cleanup_instance_history_remote(host_ip, ssh_user, key_path, port=ssh_port)
+            source_digest = content_digest()
 
-            logger.info("Shutting down guest cleanly…")
-            # Remove the build key in this final SSH session. Cloud-init
-            # will provision fresh machine identity and access on first boot.
-            cleanup = (
-                "sudo cloud-init clean --logs --machine-id && "
-                "sudo rm -f /etc/ssh/ssh_host_* && "
-                "sed -i '/bakex-ephemeral-build$/d' ~/.ssh/authorized_keys && "
-                "sudo systemctl --no-block poweroff"
+            def assess(filename: str) -> dict:
+                xml = utils.run_oscap_remote(host_ip, ssh_user, key_path, profile_id, datastream, port=ssh_port)
+                (build_dir / filename).write_text(xml)
+                return _assessment(xml, params)
+
+            before = assess("before.xml")
+            if prehard_playbook_yaml or hardening_config.get("strategy") != "none":
+                utils.install_ansible_on_remote(host_ip, ssh_user, key_path, port=ssh_port)
+            if prehard_playbook_yaml:
+                utils.run_prehard_ansible_remote(host_ip, ssh_user, key_path, prehard_playbook_yaml, port=ssh_port)
+            logger.info("Running compliance hardening…")
+            # A localhost inventory has no implicit ansible_user. The Ubuntu 22
+            # role needs the actual connection user for its password-aging checks.
+            utils.run_hardening_remote(
+                host_ip,
+                ssh_user,
+                key_path,
+                os_name,
+                hardening_config,
+                extra_vars={"ansible_user": ssh_user} if os_name == "ubuntu22.04" else None,
+                port=ssh_port,
             )
-            utils.run_remote_cmd(host_ip, ssh_user, key_path, cleanup, timeout=30, port=ssh_port)
+
+            logger.info("Cold booting the working disk for verification…")
+            utils.run_remote_cmd(host_ip, ssh_user, key_path, _POWEROFF, port=ssh_port)
+            if not qemu.wait_for_process_exit(proc, timeout=_SHUTDOWN_TIMEOUT):
+                raise RuntimeError("Unclean shutdown before verification")
+            proc = None
+            proc = qemu.launch_qemu(
+                overlay_path, seed_iso, ssh_port, build_dir / "reboot.log", memory_mb=memory_mb, cpus=cpus
+            )
+            qemu.wait_for_ssh_ready(host_ip, ssh_user, key_path, port=ssh_port, timeout=_SSH_WAIT_TIMEOUT)
+            utils.wait_for_cloud_init(host_ip, ssh_user, key_path, timeout=180, port=ssh_port)
+            if _guest_identity(ssh_user, key_path, ssh_port, os_name) == first_boot:
+                raise RuntimeError("Guest boot ID did not change")
+            if content_digest() != source_digest:
+                raise RuntimeError("SCAP content changed during hardening")
+            after = assess("scan.xml")
+            comparison = _compare(before, after, params)
+            comparison["datastream_sha256"] = source_digest
+            (build_dir / "comparison.json").write_text(json.dumps(comparison, indent=2))
+            if comparison["enforced"] and comparison["blocking_rules"]:
+                raise RuntimeError(f"Compliance gate failed. See {build_dir / 'comparison.json'}")
+
+            _prepare_template(ssh_user, key_path, ssh_port)
             if not qemu.wait_for_process_exit(proc, timeout=_SHUTDOWN_TIMEOUT):
                 raise RuntimeError("Guest did not shut down cleanly; disk export cancelled")
             proc = None  # already exited/terminated
@@ -234,6 +388,13 @@ def execute_build(params: dict) -> dict:
         "profile_version": profile_version,
         "os": os_name,
         "compliance_profile": profile_id,
+        "compliance": {
+            "comparison": str(build_dir / "comparison.json"),
+            "before": comparison["before"],
+            "after": comparison["after"],
+            "blocking_rules": len(comparison["blocking_rules"]),
+            "enforced": comparison["enforced"],
+        },
         "output_format": output_format,
         "sha256": checksum,
         "size_bytes": final_image_path.stat().st_size,

@@ -31,6 +31,7 @@ def test_template_cli(tmp_path, monkeypatch, capsys, filename, code):
         == code
     )
     report = json.loads(capsys.readouterr().out)
+    assert report["scan_duration_seconds"] >= 0 and "target_ip" not in report
     assert report["os"] == "ubuntu 22.04"
     assert report["package_format"] == "deb"
     assert report["architecture"] == "x86_64"

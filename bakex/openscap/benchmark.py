@@ -9,8 +9,8 @@ from collections import Counter, defaultdict
 from urllib.parse import urlsplit
 
 X = "{http://checklists.nist.gov/xccdf/1.2}"
-# Short display labels for this specific benchmark edition only.
-_UBUNTU_22_V2 = {
+# Short display labels for verified benchmark editions only.
+_CIS_LINUX_V2 = {
     "1": "Initial setup",
     "2": "Services",
     "3": "Network configuration",
@@ -102,11 +102,11 @@ def _status(results: set[str]) -> str:
 def summarize(report: dict) -> None:
     """Each selected rule counts once. Each CIS number receives a separate roll-up."""
     labels = {}
-    if (report["benchmark_id"], report["benchmark_profile"]["version"]) == (
-        "xccdf_org.ssgproject.content_benchmark_UBUNTU_22-04",
-        "2.0.0",
-    ):
-        labels = _UBUNTU_22_V2
+    if (report["benchmark_id"], report["benchmark_profile"]["version"]) in {
+        ("xccdf_org.ssgproject.content_benchmark_UBUNTU_22-04", "2.0.0"),
+        ("xccdf_org.ssgproject.content_benchmark_ALMALINUX-9", "2.0.0"),
+    }:
+        labels = _CIS_LINUX_V2
     outcomes = defaultdict(set)
     categories = defaultdict(Counter)
     for rule in report["rules"]:
