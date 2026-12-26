@@ -24,7 +24,7 @@ Look for one passing rule and one high-severity failure about SSH empty password
 From a checkout containing this example, with BakeX 0.9.0 or later installed, run the following command from the repository root.
 
 ```sh
-bakex scan --results tests/providers/fixtures/aws/incomplete.xml --strict --json
+bakex scan --results examples/scans/incomplete-xccdf.xml --strict --json
 ```
 
 One rule passed and the other returned `notchecked`. The report shows

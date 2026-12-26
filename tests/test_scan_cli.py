@@ -9,6 +9,7 @@ import pytest
 from bakex.cli import main
 
 SAMPLE = Path(__file__).resolve().parents[1] / "examples/scans/sample-xccdf.xml"
+INCOMPLETE = Path(__file__).resolve().parents[1] / "examples/scans/incomplete-xccdf.xml"
 
 
 def invoke(tmp_path, capsys, *args):
@@ -26,6 +27,24 @@ def test_saved_assessment_retains_all_rules_and_evidence(tmp_path, capsys):
     assert "Disable empty passwords in SSH" in (directory / "report.txt").read_text()
     code, second = invoke(tmp_path, capsys, "--results", SAMPLE)
     assert code == 0 and second["report_dir"] != report["report_dir"]
+
+
+def test_incomplete_example_retains_pass_and_notchecked(tmp_path, capsys):
+    code, report = invoke(tmp_path, capsys, "--results", INCOMPLETE, "--strict")
+    assert code == 1
+    assert report["outcome"] == "incomplete"
+    assert report["incomplete"] is True
+    assert report["counts"] == {"pass": 1, "notchecked": 1}
+    results = {rule["id"]: rule["result"] for rule in report["rules"]}
+    assert results == {
+        "xccdf_org.example_rule_log_permissions": "pass",
+        "xccdf_org.example_rule_ssh_empty_passwords": "notchecked",
+    }
+
+    code, relaxed = invoke(tmp_path, capsys, "--results", INCOMPLETE)
+    assert code == 0
+    assert relaxed["outcome"] == "incomplete"
+    assert relaxed["incomplete"] is True
 
 
 @pytest.mark.parametrize("result", ["error", "notchecked", "notapplicable", "notselected", "unknown"])
