@@ -21,7 +21,7 @@ OS_CATALOG: dict[str, dict] = {
             "owner": "137112412989",  # Amazon
             "name_pattern": "al2023-ami-2023.*-kernel-*-x86_64",
         },
-        "scap_benchmark": "xccdf_org.ssgproject.content_benchmark_AMAZON_LINUX_2023",
+        "scap_benchmark": "xccdf_org.ssgproject.content_benchmark_AL-2023",
         "scap_profile_prefix": "xccdf_org.ssgproject.content_profile_",
         "cis_profile_suffixes": {"l1": "cis_server_l1", "l2": "cis"},
         "scap_datastream": "/usr/share/xml/scap/ssg/content/ssg-al2023-ds.xml",
@@ -50,7 +50,7 @@ OS_CATALOG: dict[str, dict] = {
             "owner": "099720109477",  # Canonical
             "name_pattern": "ubuntu/images/hvm-ssd/ubuntu-jammy-22.04-amd64-server-*",
         },
-        "scap_benchmark": "xccdf_org.ssgproject.content_benchmark_UBUNTU2204",
+        "scap_benchmark": "xccdf_org.ssgproject.content_benchmark_UBUNTU_22-04",
         "scap_profile_prefix": "xccdf_org.ssgproject.content_profile_",
         "cis_profile_suffixes": {"l1": "cis_level1_server", "l2": "cis_level2_server"},
         "scap_datastream": "/usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml",
@@ -79,7 +79,7 @@ OS_CATALOG: dict[str, dict] = {
             "owner": "099720109477",  # Canonical
             "name_pattern": "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*",
         },
-        "scap_benchmark": "xccdf_org.ssgproject.content_benchmark_UBUNTU2404",
+        "scap_benchmark": "xccdf_org.ssgproject.content_benchmark_UBUNTU_24-04",
         "scap_profile_prefix": "xccdf_org.ssgproject.content_profile_",
         "cis_profile_suffixes": {"l1": "cis_level1_server", "l2": "cis_level2_server"},
         "scap_datastream": "/usr/share/xml/scap/ssg/content/ssg-ubuntu2404-ds.xml",
@@ -111,6 +111,9 @@ OS_CATALOG: dict[str, dict] = {
         "scap_profile_prefix": "xccdf_org.ssgproject.content_profile_",
         "cis_profile_suffixes": {"l1": "cis_server_l1", "l2": "cis"},
         "scap_datastream": "/usr/share/xml/scap/ssg/content/ssg-rl9-ds.xml",
+        # The library uses the RHEL-9 stream shipped in SSG 0.1.81. The host
+        # default above remains distro-specific. Check applicability on a guest.
+        "blueprint_datastream": "/usr/share/xml/scap/ssg/content/ssg-rhel9-ds.xml",
         "supported_tiers": ["cis-l1", "cis-l2", "stig"],
         "selinux": True,
         "lockdown_roles": {
@@ -148,9 +151,14 @@ OS_CATALOG: dict[str, dict] = {
     "alma9": {
         "display": "AlmaLinux 9",
         "icon": "🅰️",
-        "providers": ["aws", "gcp", "azure", "digitalocean", "linode", "proxmox"],
+        "providers": ["aws", "gcp", "azure", "digitalocean", "linode", "kvm", "proxmox"],
         "min_root_gb": 20,
+        "kvm_scap": {
+            "benchmark": "xccdf_org.ssgproject.content_benchmark_ALMALINUX-9",
+            "datastream": "/usr/share/xml/scap/ssg/content/ssg-almalinux9-ds.xml",
+        },
         "default_base_image": {
+            "kvm": "alma9",
             "aws": "ami-0f673487d7e5f89ca",  # fallback us-east-1; resolved at build time
             "gcp": "projects/almalinux-cloud/global/images/family/almalinux-9",
             "azure": "alma9",
@@ -191,7 +199,7 @@ OS_CATALOG: dict[str, dict] = {
             "owner": "136693071363",  # Debian
             "name_pattern": "debian-12-amd64-*",
         },
-        "scap_benchmark": "xccdf_org.ssgproject.content_benchmark_DEBIAN12",
+        "scap_benchmark": "xccdf_org.ssgproject.content_benchmark_DEBIAN-12",
         "scap_profile_prefix": "xccdf_org.ssgproject.content_profile_",
         "cis_profile_suffixes": {"l1": "cis_level1_server", "l2": "cis_level2_server"},
         "scap_datastream": "/usr/share/xml/scap/ssg/content/ssg-debian12-ds.xml",

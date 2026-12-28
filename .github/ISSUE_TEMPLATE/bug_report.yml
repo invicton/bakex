@@ -32,7 +32,7 @@ body:
     id: version
     attributes:
       label: BakeX version / commit
-      placeholder: v0.6.0 / fb0ab77 (`bakex version`)
+      placeholder: Paste the output of bakex version or the source commit
     validations:
       required: true
   - type: dropdown
@@ -42,7 +42,7 @@ body:
       options:
         - Docker Compose
         - Published image (docker run)
-        - PyPI (`bakex serve`)
+        - PyPI (CLI or server)
         - From source (uv)
     validations:
       required: true

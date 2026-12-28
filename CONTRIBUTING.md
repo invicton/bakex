@@ -7,12 +7,13 @@ Thank you for your interest in contributing! BakeX is an Apache-2.0, multi-cloud
 DevSecOps platform for reproducible OS hardening. All contributions — code, blueprint
 templates, bug reports, documentation — are welcome.
 
-> **Fastest first contribution: a community blueprint.** Blueprints are pure YAML —
-> no Python required — and each open
-> [`blueprint` issue](https://github.com/invicton/bakex/issues?q=is%3Aissue+is%3Aopen+label%3Ablueprint)
-> ships with acceptance criteria and a local verify command. The
-> [Blueprint Library Guide](blueprints/CONTRIBUTING.md) walks through every field,
-> from fork to merged PR.
+### Pick a contribution
+
+- **Give feedback without writing code.** [Read a sample PDF or try a scan](README.md#contributing). A comment about a confusing step or a successful run is enough.
+- **Write docs or tests.** Find an [open starter issue](https://github.com/invicton/bakex/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22). Check recent comments and linked PRs, then describe the part you want to take. Ask for help on the same thread.
+- **Contribute YAML.** Choose an [open blueprint request](https://github.com/invicton/bakex/issues?q=is%3Aissue+is%3Aopen+label%3Ablueprint) and follow the [Blueprint Library Guide](blueprints/CONTRIBUTING.md).
+
+For a PR, start from current `main` on your fork, link the issue and include your verification command and outcome. Mark skipped tests explicitly. Keep private evidence out of issues and PRs.
 
 Please follow the [Code of Conduct](CODE_OF_CONDUCT.md) in all project spaces.
 Found a security vulnerability? See [SECURITY.md](SECURITY.md) instead of
@@ -42,7 +43,7 @@ cd bakex
 
 # Install with all provider extras
 pip install uv
-uv sync --extra all-providers --extra dev
+uv sync --extra all-providers --group dev
 
 # Run the development server
 uv run uvicorn bakex.main:app --reload
@@ -69,10 +70,8 @@ apt install openscap-scanner ansible openssh-client
 > downloads the matching content directly from a
 > [ComplianceAsCode/content](https://github.com/ComplianceAsCode/content)
 > GitHub release (checksum-verified, cached locally) instead — the same
-> workaround a real user independently found for this exact gap. **Ubuntu
-> 22.04 still can't run a scan at all**, though, since it additionally lacks
-> the `openscap-scanner` binary itself via apt in any channel (first appears
-> in 24.04) — building `openscap` from source there is a tracked follow-up.
+> workaround a real user independently found for this exact gap. Ubuntu
+> 22.04 provides the oscap executable in libopenscap8.
 > Hardening (Ansible-Lockdown) is unaffected either way; only the OpenSCAP
 > scan step is.
 
@@ -412,6 +411,16 @@ uv run pytest tests/test_blueprint.py -v
 # Run with coverage
 uv run pytest --cov=bakex --cov-report=term-missing
 ```
+
+For offline AWS build tests, follow the [mocked EC2 and SSM guide](docs/build-images.md#aws-verification-limits).
+The [disk smoke tests](docs/scan-first.md#reproduce-the-disk-smoke-test) require a local guestfish appliance.
+
+Browser tests run only when `BAKEX_RUN_UI=1`. Point them at a disposable local
+test server. Set `BAKEX_UI_PORT` to its loopback port (default 8001) and
+`BAKEX_UI_TOKEN` to that server's temporary admin token. Keep the token out
+of command history and logs. Run `uv run playwright install chromium`, then
+`BAKEX_RUN_UI=1 uv run pytest tests/ui`. Live cloud tests remain separately
+opt-in and may incur charges.
 
 New provider plugins should include at least:
 - A `test_connection` smoke test using mocked API responses

@@ -654,6 +654,9 @@ def _build_profile_from_wizard(form) -> build_service.ComplianceProfile:
     profile_suffix = cis_suffixes.get(tier, cis_suffixes.get("l1", "cis_level1_server"))
     scap_profile = os_data.get("scap_profile_prefix", "") + profile_suffix
     datastream = os_data.get("scap_datastream", "")
+    if provider == "kvm" and "kvm_scap" in os_data:
+        benchmark = os_data["kvm_scap"]["benchmark"]
+        datastream = os_data["kvm_scap"]["datastream"]
 
     # Target spec
     instance_type = str(form.get("wizard_instance_type", "t3.medium"))

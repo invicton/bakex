@@ -40,11 +40,26 @@ from bakex import __version__
 _ALIASES = {"bake": "build", "proof": "validate", "pantry": "blueprints"}
 
 
-def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+_PRIVATE_OPTIONS = ("--private", "--production-safe")
+
+
+class _ScanParser(argparse.ArgumentParser):
+    """Avoid echoing raw values from invalid private invocations."""
+
+    private_errors = False
+
+    def error(self, message):
+        if self.private_errors:
+            self.exit(2, "bakex scan: invalid private scan options. See bakex scan --help.\n")
+        super().error(message)
+
+
+def _build_parser(*, private_errors: bool = False) -> argparse.ArgumentParser:
+    parser = _ScanParser(
         prog="bakex",
         description="BakeX — bake a hardened, CIS/STIG-benchmarked golden image from a YAML blueprint.",
     )
+    parser.private_errors = private_errors
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 
     p_serve = sub.add_parser("serve", help="Run the BakeX web app + API")
@@ -79,15 +94,53 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Emit machine-readable JSON results (for CI / agents)",
     )
 
+    scan = sub.add_parser(
+        "scan", allow_abbrev=False, help="Assess this Linux system, a saved image, or OpenSCAP results"
+    )
+    scan.private_errors = private_errors
+    target = scan.add_mutually_exclusive_group(required=True)
+    target.add_argument("target", nargs="?", choices=["local"], help="Assess this Linux guest and save a PDF")
+    scan.add_argument("--private", action="store_true", help="Run only the private Linux baseline (local, no XML)")
+    scan.add_argument(
+        "--production-safe", action="store_true", help="Use the resource-limited private baseline (implies --private)"
+    )
+    scan.add_argument("--datastream", type=Path, help="Local SCAP content for scan local or --image --profile cis-l1")
+    scan.add_argument(
+        "--include-target-ip",
+        action="store_true",
+        help="Show the recorded VM IP in scan local or --results --pdf reports (off by default)",
+    )
+    scan.add_argument("--label", help="Display name for local, saved XML or offline image assessments")
+    scan.add_argument("--output", type=Path, help="Exact PDF path for local, saved XML or offline image assessments")
+    scan.add_argument(
+        "--pdf", action="store_true", help="Write a PDF from --results XML (automatic for scan local or --image)"
+    )
+    scan.add_argument("--privilege", choices=["ask", "never", "require"], help="Local probe elevation policy")
+    scan.add_argument("--non-interactive", action="store_true", help="Disable prompts")
+    target.add_argument("--local", type=Path, metavar="DATASTREAM", help="Run OpenSCAP on this machine")
+    target.add_argument("--results", type=Path, metavar="XML", help="Read one saved ARF or XCCDF assessment")
+    target.add_argument("--image", type=Path, help="Inspect a standalone Linux template read-only")
+    scan.add_argument("--format", choices=["raw", "qcow2"], help="Required disk format for --image")
+    scan.add_argument(
+        "--verify-source", action="store_true", help="Compare source SHA-256 before and after --image inspection"
+    )
+    target.add_argument("--archive", type=Path, metavar="TAR", help="Check the final user in a Docker image archive")
+    scan.add_argument(
+        "--profile", help="XCCDF profile ID for --local, or cis-l1 for local/offline Ubuntu 22.04 / AlmaLinux 9"
+    )
+    scan.add_argument("--output-dir", type=Path, default=None, help="Parent for per-run reports (default data/scans)")
+    scan.add_argument("--json", action="store_true", help="Print the complete JSON report")
+    scan.add_argument("--strict", action="store_true", help="Exit 1 for findings or incomplete assessments")
+
     p_build = sub.add_parser(
         "build",
         aliases=["bake"],
-        help="Build a hardened image from a blueprint file or a bundled blueprint name",
+        help="Build an OS blueprint or export a Linux Containerfile / Dockerfile",
     )
     p_build.add_argument(
         "blueprint",
         metavar="FILE|NAME",
-        help="Path to a blueprint YAML file, or the name of a bundled blueprint",
+        help="OS blueprint file or bundled name, or a Containerfile / Dockerfile path",
     )
     p_build.add_argument(
         "--output-dir",
@@ -101,6 +154,9 @@ def _build_parser() -> argparse.ArgumentParser:
         dest="as_json",
         help="Emit the final job record as JSON",
     )
+
+    p_build.add_argument("--tag", help="Tag for an exported container image")
+    p_build.add_argument("--platform", help="Container target such as linux/amd64 (default: builder native)")
 
     return parser
 
@@ -220,58 +276,90 @@ def _cmd_blueprints(as_json: bool) -> int:
     return 0
 
 
-def _cmd_build(blueprint: str, output_dir: Path, as_json: bool) -> int:
-    """Build an image from a blueprint. Exit 0 on COMPLETE, 1 otherwise."""
-    import asyncio  # noqa: PLC0415
+def _cmd_build(args: argparse.Namespace) -> int:
+    import asyncio
+    import json
+    import subprocess
+    import tarfile
+    import uuid
 
-    from bakex.core import builder as build_service  # noqa: PLC0415
+    import yaml
 
-    profile = _resolve_blueprint(blueprint)
-    if profile is None:
-        print(
-            f"bakex: blueprint '{blueprint}' not found (not a file, and no bundled blueprint has that name)",
-            file=sys.stderr,
-        )
-        return 1
+    from bakex.core.container_build import build_container, is_containerfile
 
-    output_dir.mkdir(parents=True, exist_ok=True)
-    job = build_service.BuildJob(
-        profile_name=profile.metadata.name,
-        provider_name=profile.target.provider,
-    )
-    if not as_json:
-        print(f"Building '{profile.metadata.name}' ({profile.target.provider}) → job {job.id}")
+    path = Path(args.blueprint)
+    container = is_containerfile(path)
+    record = {
+        "id": str(uuid.uuid4()),
+        "profile_name": args.blueprint,
+        "provider_name": "buildx" if container else None,
+        "status": "failed",
+        "artifact_id": None,
+        "error": None,
+    }
+    try:
+        if container:
+            record.update(build_container(path, args.output_dir, record["id"], args.tag, args.platform))
+            record["status"] = "complete"
+        else:
+            from bakex.config import settings
+            from bakex.core import builder
+            from bakex.plugins.registry import registry
 
-    asyncio.run(build_service.run_build(profile, output_dir, job))
+            if args.tag or args.platform:
+                raise ValueError("--tag and --platform apply to container builds")
+            profile = _resolve_blueprint(args.blueprint)
+            if profile is None:
+                raise ValueError(f"blueprint '{args.blueprint}' not found (not a file or bundled blueprint)")
+            record.update(profile_name=profile.metadata.name, provider_name=profile.target.provider)
+            # A standalone CLI process does not run FastAPI's lifespan hook.
+            registry.load(settings.plugins_dir_absolute, strict=settings.strict_plugins)
+            from bakex.api.integrations import credential_store
 
-    if as_json:
-        import json  # noqa: PLC0415
-
-        print(
-            json.dumps(
-                {
-                    "id": job.id,
-                    "profile_name": job.profile_name,
-                    "provider_name": job.provider_name,
-                    "status": job.status.value,
-                    "artifact_id": job.result.artifact_id if job.result else None,
-                    "error": job.error,
-                },
-                indent=2,
+            credential_store.load()
+            args.output_dir.mkdir(parents=True, exist_ok=True)
+            job = builder.BuildJob(
+                id=record["id"], profile_name=profile.metadata.name, provider_name=profile.target.provider
             )
-        )
-    else:
-        for line in job.log:
-            print(line)
-        print(f"\nStatus: {job.status.value}")
-        if job.error:
-            print(f"Error: {job.error}", file=sys.stderr)
+            asyncio.run(builder.run_build(profile, args.output_dir, job))
+            record.update(status=job.status.value, error=job.error)
+            if job.result:
+                record.update(artifact_id=job.result.artifact_id, artifact_type=job.result.artifact_type)
+                if (
+                    profile.target.provider in {"aws", "kvm"}
+                    and isinstance(job.result.metadata, dict)
+                    and "compliance" in job.result.metadata
+                ):
+                    record["compliance"] = job.result.metadata["compliance"]
+            if not args.as_json:
+                for line in job.log:
+                    print(line)
+    except (
+        OSError,
+        ValueError,
+        RuntimeError,
+        KeyError,
+        yaml.YAMLError,
+        tarfile.TarError,
+        subprocess.CalledProcessError,
+    ) as exc:
+        record["error"] = str(exc)
 
-    return 0 if job.status == build_service.BuildStatus.COMPLETE else 1
+    if args.as_json:
+        print(json.dumps(record, indent=2))
+    elif record["error"]:
+        print(f"bakex build: {record['error']}", file=sys.stderr)
+    else:
+        print(f"Status: {record['status']}")
+        if record["artifact_id"]:
+            print(f"Artifact: {record['artifact_id']}")
+    return 0 if record["status"] == "complete" else 1
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = _build_parser()
+    argv = sys.argv[1:] if argv is None else argv
+    private_errors = any(item.partition("=")[0] in _PRIVATE_OPTIONS for item in argv)
+    parser = _build_parser(private_errors=private_errors)
     args = parser.parse_args(argv)
 
     # argparse reports the spelling the user typed, so `bakex bake` arrives as
@@ -295,8 +383,13 @@ def main(argv: list[str] | None = None) -> int:
     if command == "validate":
         return _cmd_validate(args.files, args.as_json)
 
+    if command == "scan":
+        from bakex.core.scan import scan_command
+
+        return scan_command(args)
+
     if command == "build":
-        return _cmd_build(args.blueprint, args.output_dir, args.as_json)
+        return _cmd_build(args)
 
     # No command given: show help, signal misuse.
     parser.print_help()

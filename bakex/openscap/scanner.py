@@ -57,18 +57,42 @@ def run_scan(
     tailoring_path = write_tailoring(profile, output_dir)
 
     cmd = _build_command(profile, target_host, ssh_user, arf_path, report_path, tailoring_path)
-    logger.info("Running oscap: %s", " ".join(cmd))
+    _evaluate(cmd, target_host or "localhost")
+    return arf_path
 
+
+def scan_local_datastream(datastream: Path, profile_id: str, output_dir: Path, *, sudo: bool = False) -> Path:
+    """Evaluate a named profile on this machine and retain the native evidence."""
+    arf_path = output_dir / "results-arf.xml"
+    cmd = [
+        "oscap",
+        "xccdf",
+        "eval",
+        "--profile",
+        profile_id,
+        "--results-arf",
+        str(arf_path),
+        "--report",
+        str(output_dir / "report.html"),
+        str(datastream.resolve(strict=True)),
+    ]
+    if sudo:
+        # Create evidence as the caller before the elevated probe opens its outputs.
+        arf_path.touch(mode=0o600, exist_ok=False)
+        (output_dir / "report.html").touch(mode=0o600, exist_ok=False)
+        cmd = ["sudo", "-n", "--", *cmd]
+    _evaluate(cmd, "localhost")
+    return arf_path
+
+
+def _evaluate(cmd: list[str], target: str) -> None:
+    logger.info("Running oscap: %s", " ".join(cmd))
     result = subprocess.run(cmd, capture_output=True, text=True)
     logger.debug("oscap stdout: %s", result.stdout)
-
     if result.returncode not in (_EXIT_PASS, _EXIT_FAIL_WITH_FINDINGS):
         raise ScanError(f"oscap exited with code {result.returncode}.\nstderr: {result.stderr}")
-
     if result.returncode == _EXIT_FAIL_WITH_FINDINGS:
-        logger.warning("oscap found policy violations on %s", target_host or "localhost")
-
-    return arf_path
+        logger.warning("oscap found policy violations on %s", target)
 
 
 def _build_command(

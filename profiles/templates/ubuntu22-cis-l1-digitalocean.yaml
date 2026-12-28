@@ -8,7 +8,7 @@ kind: HardeningBlueprint
 
 metadata:
   name: ubuntu22-cis-l1-digitalocean
-  version: "1.0.0"
+  version: "1.0.1"
   description: >
     CIS Ubuntu Linux 22.04 LTS Benchmark — Level 1 Server for DigitalOcean Droplets.
     Produces a reusable Droplet snapshot identical every time it is applied.
@@ -59,7 +59,7 @@ users:
       ssh_authorized_keys: []
 
 compliance:
-  benchmark: xccdf_org.ssgproject.content_benchmark_UBUNTU2204
+  benchmark: xccdf_org.ssgproject.content_benchmark_UBUNTU_22-04
   profile: xccdf_org.ssgproject.content_profile_cis_level1_server
   datastream: /usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml
   fail_on_findings: true

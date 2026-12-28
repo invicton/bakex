@@ -248,3 +248,27 @@ def test_every_listed_name_is_buildable(capsys):
         assert cli._resolve_blueprint(entry["name"]) is not None, (
             f"`bakex blueprints` lists {entry['name']!r} but `bakex build` cannot resolve it"
         )
+
+
+def test_aws_build_json_shows_policy_without_other_provider_metadata(tmp_path, capsys):
+    import json
+
+    from bakex.core import builder
+    from bakex.plugins.base_provider import ProviderResult
+
+    summary = {"fail_on_findings": False, "blocking_findings": 1, "counts": {"fail": 1}}
+
+    async def complete(profile, output_dir, job):
+        job.status = builder.BuildStatus.COMPLETE
+        job.result = ProviderResult(
+            artifact_id="ami-example",
+            artifact_type="ami",
+            metadata={"compliance": summary, "instance_id": "private-instance"},
+        )
+
+    with patch.object(builder, "run_build", complete):
+        rc = cli.main(["build", str(_VALID_BLUEPRINT), "--json", "--output-dir", str(tmp_path)])
+    assert rc == 0
+    output = capsys.readouterr().out
+    assert json.loads(output)["compliance"] == summary
+    assert "private-instance" not in output

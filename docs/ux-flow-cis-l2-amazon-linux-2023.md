@@ -154,7 +154,7 @@ Click **Next**
 The final wizard step shows a generated `HardeningBlueprint` YAML preview. Verify:
 
 - Target: `os: amazon-linux-2023`, `provider: aws`
-- Profile: `cis_server_l2`
+- Profile: `cis`
 - Volume layout matches your Step 2 configuration
 - Users and SELinux mode are set correctly
 - Controls list reflects your Step 4 choices
@@ -254,8 +254,8 @@ users:
       ssh_authorized_keys: []
 
 compliance:
-  benchmark: xccdf_org.ssgproject.content_benchmark_AMAZON_LINUX_2023
-  profile: xccdf_org.ssgproject.content_profile_cis_server_l2
+  benchmark: xccdf_org.ssgproject.content_benchmark_AL-2023
+  profile: xccdf_org.ssgproject.content_profile_cis
   datastream: /usr/share/xml/scap/ssg/content/ssg-al2023-ds.xml
   fail_on_findings: true
   severity_threshold: medium
@@ -391,7 +391,7 @@ BakeX runs OpenSCAP against the hardened instance:
 
 ```bash
 oscap xccdf eval \
-  --profile xccdf_org.ssgproject.content_profile_cis_server_l2 \
+  --profile xccdf_org.ssgproject.content_profile_cis \
   --results-arf /tmp/results-arf.xml \
   --report /tmp/report.html \
   /usr/share/xml/scap/ssg/content/ssg-al2023-ds.xml
@@ -432,7 +432,7 @@ If the scan fails, the UI shows the findings table and you can review, adjust co
 - BakeX creates an AMI from the hardened instance
 - Tags it with compliance metadata:
   ```
-  bakex:profile     = cis_server_l2
+  bakex:profile     = cis
   bakex:os          = amazon-linux-2023
   bakex:grade       = A
   bakex:score       = 94.6
@@ -645,8 +645,8 @@ curl -sf \
   -H "Content-Type: application/json" \
   -d '{
     "target": "10.0.1.50",
-    "benchmark": "xccdf_org.ssgproject.content_benchmark_AMAZON_LINUX_2023",
-    "profile": "xccdf_org.ssgproject.content_profile_cis_server_l2"
+    "benchmark": "xccdf_org.ssgproject.content_benchmark_AL-2023",
+    "profile": "xccdf_org.ssgproject.content_profile_cis"
   }' \
   "$BAKEX_URL/api/pipeline/scan"
 ```

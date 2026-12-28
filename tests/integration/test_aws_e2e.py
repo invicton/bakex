@@ -12,6 +12,7 @@ Test stages (run in order — each builds on the previous):
 Run only Stage 1-3 (fast checks):
     pytest tests/integration/ -v -s -m "aws_fast"
 
+Stages 4 and 5 require BAKEX_AWS_TEST_AMI with SSM, Python 3, oscap and Ubuntu 22.04 SCAP content.
 Run Stage 4 smoke build:
     pytest tests/integration/ -v -s -m "aws_smoke"
 
@@ -21,6 +22,7 @@ Run everything including the full CIS pipeline:
 
 from __future__ import annotations
 
+import os
 import time
 
 import pytest
@@ -32,6 +34,14 @@ from tests.integration.conftest import call_aws_rpc
 # ---------------------------------------------------------------------------
 
 pytestmark = pytest.mark.integration
+
+
+@pytest.fixture
+def prepared_ami():
+    ami = os.getenv("BAKEX_AWS_TEST_AMI", "")
+    if not ami.startswith("ami-"):
+        pytest.skip("Set BAKEX_AWS_TEST_AMI to a prepared Ubuntu 22.04 image")
+    return ami
 
 
 # ---------------------------------------------------------------------------
@@ -211,18 +221,19 @@ class TestSmokeBuild:
     _built_ami: str | None = None
     _built_region: str | None = None
 
-    def test_smoke_build_returns_ami_id(self, aws_credentials, aws_region):
+    def test_smoke_build_returns_ami_id(self, aws_credentials, aws_region, prepared_ami):
         """Full EC2 pipeline with hardening disabled — must return a valid AMI ID."""
         params = {
             "credentials": aws_credentials,
             "os": "ubuntu22.04",
-            "base_image": "",  # trigger runtime AMI resolution
+            "base_image": prepared_ami,
             "instance_type": "t3.micro",
             "root_volume_size_gb": 20,
             "profile_name": "bakex-smoke-test",
             "profile_version": "0.0.1",
-            "profile": "",  # no SCAP profile — oscap skipped gracefully
-            "datastream": "",
+            "profile": "xccdf_org.ssgproject.content_profile_cis_level1_server",
+            "datastream": "/usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml",
+            "fail_on_findings": False,  # Smoke-test plumbing with real evidence, allowing findings.
             "hardening": {
                 "strategy": "none",  # skip Ansible — fast smoke test
             },
@@ -239,6 +250,8 @@ class TestSmokeBuild:
         # Store for deregistration in teardown
         TestSmokeBuild._built_ami = result.get("artifact_id")
         TestSmokeBuild._built_region = result.get("region")
+        assert result["metadata"]["compliance"]["fail_on_findings"] is False
+        assert result["metadata"]["compliance"]["profile"] == params["profile"]
 
         assert result.get("status") == "success", f"Unexpected status: {result}"
         ami_id = result.get("artifact_id", "")
@@ -328,12 +341,12 @@ class TestFullCISBuild:
     _built_region: str | None = None
     _build_result: dict | None = None
 
-    def test_full_cis_build_completes(self, aws_credentials, aws_region):
+    def test_full_cis_build_completes(self, aws_credentials, aws_region, prepared_ami):
         """Complete hardening pipeline must return a valid AMI ID."""
         params = {
             "credentials": aws_credentials,
             "os": "ubuntu22.04",
-            "base_image": "",  # runtime AMI resolution
+            "base_image": prepared_ami,
             "instance_type": "t3.medium",
             "root_volume_size_gb": 20,
             "profile_name": "ubuntu22-cis-l1",

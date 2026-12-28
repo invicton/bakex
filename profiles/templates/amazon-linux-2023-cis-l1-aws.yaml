@@ -8,7 +8,7 @@ kind: HardeningBlueprint
 
 metadata:
   name: amzn2023-cis-l1-aws
-  version: "1.0.0"
+  version: "1.0.1"
   description: >
     CIS Amazon Linux 2023 Benchmark — Level 1 Server profile.
     Optimised for AWS workloads; SELinux enforcing (AL2023 ships with SELinux).
@@ -95,7 +95,7 @@ users:
         []
 
 compliance:
-  benchmark: xccdf_org.ssgproject.content_benchmark_AMAZON_LINUX_2023
+  benchmark: xccdf_org.ssgproject.content_benchmark_AL-2023
   profile: xccdf_org.ssgproject.content_profile_cis_server_l1
   # Install on target: dnf install scap-security-guide
   datastream: /usr/share/xml/scap/ssg/content/ssg-al2023-ds.xml

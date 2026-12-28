@@ -10,26 +10,55 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
-## [0.6.0] — 2026-07-16
-
-### Changed
-
-- **Renamed the project from Stratum to BakeX.** The common word "Stratum"
-  collided with an existing project; the hardening tool is now **BakeX** — you
-  *bake* a declarative blueprint into a rigid, ready-to-deploy golden image
-  (the canonical DevOps metaphor for immutable images). Published under the
-  **Invicton** org (Latin *invictus*, "unconquered"). Done pre-launch. Concretely:
-  - PyPI distribution `stratumoss` → **`bakex`**; Python module
-    `import stratum` → `import bakex`.
-  - GitHub `StratumOSS/Stratum` → **`invicton/bakex`** (old URLs redirect);
-    images `ghcr.io/invicton/bakex` + `rrskris/bakex`.
-  - Environment prefix `STRATUM_*` → **`BAKEX_*`**; blueprint schema field
-    `stratum_version` → **`bakex_version`**.
-  - The old `stratumoss` PyPI package (v0.5.2) remains as a tombstone.
-
 ## [Unreleased]
 
+## [0.11.0] — 2026-12-24
+
+The [x86_64 KVM preview](docs/build-images.md#build-a-hardened-os-disk) covers Ubuntu 22.04 and AlmaLinux 9. Both retained blocking findings in local tests. Review the per-rule changes before deploying an image. The example blueprints keep enforcement enabled.
+
+- Add an x86_64 AlmaLinux 9 KVM example and native AlmaLinux 9 profile selection for local scans. Compare guest evidence before hardening and after a verified cold boot. Save per-rule changes and block incomplete enforced builds.
+- Correct Ubuntu 22.04 and RHEL 9 role tier variables, reject nonzero hardening exits and check downloaded base images before use. Require x86_64 or amd64 on the built-in KVM and AWS paths.
+- Remove SSH host keys and the saved systemd random seed before exporting KVM templates. Avoid creating empty shell history files during image cleanup. Restrict the build SSH port to loopback.
+- Check indexed community blueprints against the OS catalog in CI. Private CLI validation still accepts custom OS and provider names.
+- Align Ubuntu 22.04 and 24.04, Debian 12 and Amazon Linux 2023 benchmark IDs with ComplianceAsCode 0.1.81. Update the affected library files and bundled templates.
+
+## [0.10.0] — 2026-12-23
+
+- Show scan duration in PDF, JSON and text summaries for PDF scans. Opt in to recorded guest addresses with `--include-target-ip` for local or saved guest assessments. Private and offline scans reject this option.
+- Preview read-only CIS Level 1 Server scans for Ubuntu 22.04 and AlmaLinux 9 RAW and QCOW2 disks with `--profile cis-l1`. Save native OpenSCAP XML and linked PDF, JSON and text evidence. Mark offline coverage incomplete even when replaying a chroot assessment. The default image scan still checks three template hygiene rules.
+
+## [0.9.0] — 2026-12-22
+
+- Add linked contents, a category chart, a numbered CIS index and XCCDF rule details to reports with matching CIS definitions. Render saved XML with `bakex scan --results FILE --pdf`. Preserve original scan times and distinguish individual rule totals from distinct recommendation counts.
+- Add an opt-in private baseline for running Linux guests. It checks release support, three kernel settings and two file modes with a bounded probe. PDF, text and JSON use an anonymous label and relative paths. No raw XML is produced.
+- Check XCCDF evidence before creating an AWS AMI. Apply blueprint control selections and severity thresholds. Stop on missing, incomplete, inconsistent or mismatched results even in report-only mode. AWS builds now require Python 3, OpenSCAP and matching SCAP content on the guest. See the [migration guidance](docs/build-images.md#aws-verification-limits).
+- Include a compact compliance summary in successful AWS build receipts.
+- Restore the Apache License 2.0 text and application appendix in the source tree and distributions.
+- Require `BAKEX_RUN_UI=1` for browser tests and support a dedicated local port and disposable token.
+- Inspect powered-off RAW and standalone QCOW2 Linux templates read-only with
+  `bakex scan --image FILE --format raw|qcow2`. The preview checks SSH host
+  key filenames, populated machine IDs and saved systemd random seeds.
+  It now writes a timestamped PDF alongside the JSON and text reports.
+  Reports include guest OS, architecture and package format (for example,
+  `deb` on Ubuntu and `rpm` on AlmaLinux). Use `--verify-source` to compare
+  the image file’s SHA-256 before and after inspection. BakeX rejects changed
+  disks and ambiguous or non-Linux roots. Templates without an SSH directory
+  can complete the filename check.
+  The offline JSON scope changes from `offline-template-ssh-host-keys` to
+  `offline-linux-template` to reflect the three checks.
+
+## [0.8.0] — 2026-12-14
+
+- Run `bakex scan local` inside a Linux guest to generate a private PDF, text, JSON and native OpenSCAP evidence. Ubuntu 22.04 supports automatic profile selection when matching SCAP content is installed.
+- Select probe privileges, customize the report filename, and inspect coverage, generation time and renderer version.
+
+## [0.7.0] — 2026-12-09
+
 ### Added
+
+- Build a Linux container archive or a standalone KVM disk from the BakeX CLI or Linux desktop application. Example Kubernetes Jobs and a scan-to-build walkthrough are included.
+
+- `bakex scan` runs a local OpenSCAP assessment, reads saved XML results, or checks the configured user in a Docker image archive. Each run produces text and JSON reports with optional strict exit codes.
 
 - **Blueprint `controls` overrides now reach the scanner.** The `controls` block is
   compiled into an XCCDF 1.2 tailoring file (`bakex/openscap/tailoring.py`) and passed to
@@ -157,6 +186,23 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   configuration, architecture, and a docs index). Version badge is now the
   live PyPI badge; Quick Start covers Compose, the published Docker image,
   PyPI, and source. `docs/test_plan.md` moved to `docs/dev/`.
+
+## [0.6.0] — 2026-07-16
+
+### Changed
+
+- **Renamed the project from Stratum to BakeX.** The common word "Stratum"
+  collided with an existing project; the hardening tool is now **BakeX** — you
+  *bake* a declarative blueprint into a rigid, ready-to-deploy golden image
+  (the canonical DevOps metaphor for immutable images). Published under the
+  **Invicton** org (Latin *invictus*, "unconquered"). Done pre-launch. Concretely:
+  - PyPI distribution `stratumoss` → **`bakex`**; Python module
+    `import stratum` → `import bakex`.
+  - GitHub `StratumOSS/Stratum` → **`invicton/bakex`** (old URLs redirect);
+    images `ghcr.io/invicton/bakex` + `rrskris/bakex`.
+  - Environment prefix `STRATUM_*` → **`BAKEX_*`**; blueprint schema field
+    `stratum_version` → **`bakex_version`**.
+  - The old `stratumoss` PyPI package (v0.5.2) remains as a tombstone.
 
 ## [0.5.2] — 2026-07-11
 

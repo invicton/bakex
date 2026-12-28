@@ -5,7 +5,7 @@ kind: HardeningBlueprint
 
 metadata:
   name: debian12-cis-l1-aws
-  version: "1.0.0"
+  version: "1.0.1"
   description: >
     CIS Debian Linux 12 Benchmark — Level 1 Server profile for AWS.
     Uses AppArmor (Debian default). Suitable for most production workloads.
@@ -67,7 +67,7 @@ users:
         []
 
 compliance:
-  benchmark: xccdf_org.ssgproject.content_benchmark_DEBIAN12
+  benchmark: xccdf_org.ssgproject.content_benchmark_DEBIAN-12
   profile: xccdf_org.ssgproject.content_profile_cis_level1_server
   # Install on target: apt install ssg-debderived
   datastream: /usr/share/xml/scap/ssg/content/ssg-debian12-ds.xml

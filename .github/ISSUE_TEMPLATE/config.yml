@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Find a way to contribute
+    url: https://github.com/invicton/bakex#contributing
+    about: Review a sample report, try a scan or pick an open task. A comment is welcome.
   - name: Question or discussion
     url: https://github.com/invicton/bakex/discussions
     about: Ask a question, share a build result, or propose an idea before opening an issue.

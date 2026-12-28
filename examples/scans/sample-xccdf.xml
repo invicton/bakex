@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Illustrative saved results for the first-run guide. Contains no machine identifiers. -->
+<Benchmark xmlns="http://checklists.nist.gov/xccdf/1.2" id="xccdf_org.example_benchmark_demo">
+  <Rule id="xccdf_org.example_rule_ssh_empty_passwords"><title>Disable empty passwords in SSH</title></Rule>
+  <Rule id="xccdf_org.example_rule_log_permissions"><title>Restrict log file permissions</title></Rule>
+  <TestResult id="xccdf_org.example_testresult_demo">
+    <benchmark id="xccdf_org.example_benchmark_demo" href="sample-xccdf.xml"/>
+    <profile idref="xccdf_org.example_profile_demo"/>
+    <rule-result idref="xccdf_org.example_rule_log_permissions" severity="medium"><result>pass</result></rule-result>
+    <rule-result idref="xccdf_org.example_rule_ssh_empty_passwords" severity="high"><result>fail</result></rule-result>
+  </TestResult>
+</Benchmark>

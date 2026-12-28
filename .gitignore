@@ -29,6 +29,7 @@ data/.*_key
 data/.*_salt
 data/.admin_token
 data/audits/
+data/scans/
 data/builds/
 data/local-images/
 data/scap-content/
@@ -61,3 +62,7 @@ CLAUDE.local.md
 
 # Build output for the stratumoss tombstone distribution
 packaging/stratumoss/dist/
+
+# Local Buildx client configuration and example image exports
+.bakex-builder/
+artifacts/

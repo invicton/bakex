@@ -57,7 +57,7 @@ def test_build_command_shape(tmp_path):
     cmd = cs._build_command(
         engine="oscap-podman",
         image_ref="ubuntu:22.04",
-        benchmark_id="xccdf_org.ssgproject.content_benchmark_UBUNTU2204",
+        benchmark_id="xccdf_org.ssgproject.content_benchmark_UBUNTU_22-04",
         profile_id="xccdf_org.ssgproject.content_profile_cis_level1_server",
         arf_path=tmp_path / "arf.xml",
         report_path=tmp_path / "report.html",
@@ -122,7 +122,7 @@ def test_run_container_scan_raises_on_other_exit(tmp_path):
 
 def test_resolve_scan_spec_ubuntu22_l1():
     benchmark, profile, datastream = content_mod.resolve_scan_spec("ubuntu22.04", "cis-l1")
-    assert benchmark == "xccdf_org.ssgproject.content_benchmark_UBUNTU2204"
+    assert benchmark == "xccdf_org.ssgproject.content_benchmark_UBUNTU_22-04"
     assert profile == "xccdf_org.ssgproject.content_profile_cis_level1_server"
     assert datastream.endswith("ssg-ubuntu2204-ds.xml")
 

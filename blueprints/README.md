@@ -8,7 +8,7 @@ framework, level, and provider.
 
 ## Available now
 
-18 blueprints, all CIS Level 1, across 6 OS families:
+17 CIS Level 1 blueprints across five OS families, plus one generic starter.
 
 | OS | Providers | Framework/Level |
 |---|---|---|
@@ -72,36 +72,28 @@ Blueprints are designed to be machine-generated. Two artifacts make that reliabl
 
 ## Validation
 
-From the repository root:
+From the repository root with [uv](https://docs.astral.sh/uv/) installed, run
 
 ```bash
-uv sync --extra all-providers --group dev
-uv run python - <<'PY'
-from pathlib import Path
-import yaml
-from bakex.core.blueprint import ComplianceProfile
-
-for path in sorted(Path("blueprints").rglob("*.yaml")):
-    raw = yaml.safe_load(path.read_text())
-    ComplianceProfile.model_validate(raw)
-    print(f"OK {path}")
-PY
+uv sync --locked
+uv run bakex validate $(find blueprints -name '*.yaml' | sort)
+uv run python scripts/check_blueprint_library.py
 ```
 
-CI runs this automatically on every PR — see the `validate-blueprints` job in `.github/workflows/ci.yml`.
+The first check validates the schema. The second checks the index, unique names and catalog
+compatibility for public targets. The generic starter only needs schema, identity and index
+checks. CI also compares each paired runtime template with its community copy.
+
+These checks run offline once dependencies are installed. They cannot establish that a cloud
+image exists, a remediation role runs successfully or the rules apply to a guest.
 
 ## Good First Contributions
 
-Concrete, scoped gaps — pick one and go:
+Choose one provider and comment on the issue before opening a PR.
 
-- **CIS L2 for existing OSes.** Rocky 9, RHEL 9, Amazon Linux 2023, and Debian 12 all have CIS L2
-  support in BakeX's `OS_CATALOG` already (SCAP profile + Ansible-Lockdown role variables both
-  exist) — there just isn't a blueprint file for it yet in this library.
-- **RHEL 9** blueprint (the OS is fully supported by BakeX; no blueprint file exists here yet).
-- **More providers per OS** — e.g. AlmaLinux 9 or Amazon Linux 2023 on Azure/GCP, Debian 12 on
-  Azure/Linode/Proxmox.
-- Add metadata tags and documented control overrides for common workload types.
-- Improve provider-specific defaults such as instance type, volume size, or image family reference.
+- [Ubuntu 24.04 CIS L1](https://github.com/invicton/bakex/issues/4)
+- [AlmaLinux 9 CIS L1 on another provider](https://github.com/invicton/bakex/issues/48)
+- [Rocky Linux 9 or AlmaLinux 9 CIS L2](https://github.com/invicton/bakex/issues/2)
 
-**Not ready yet, don't start these**: RHEL 10, Debian 13, and Ubuntu 26.04 blueprints. All three are
-blocked upstream right now — see `CONTRIBUTING.md`'s note on OS readiness before picking a new OS.
+For a new OS, start with a [proposal in #141](https://github.com/invicton/bakex/issues/141).
+See [OS readiness](CONTRIBUTING.md#before-you-start-is-the-os-ready) before adding to the index.

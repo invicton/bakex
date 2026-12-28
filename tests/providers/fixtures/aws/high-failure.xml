@@ -1,0 +1,5 @@
+<TestResult xmlns="http://checklists.nist.gov/xccdf/1.2" id="xccdf_org.example_testresult_build">
+  <profile idref="xccdf_org.example_profile_build"/>
+  <rule-result idref="xccdf_org.example_rule_baseline" severity="medium"><result>pass</result></rule-result>
+  <rule-result idref="xccdf_org.example_rule_required" severity="high"><result>fail</result></rule-result>
+</TestResult>

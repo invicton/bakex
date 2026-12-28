@@ -2,13 +2,14 @@
 # Copyright 2026 Vamshi Krishna Santhapuri
 """Playwright browser smoke tests for all BakeX UI pages.
 
-These tests run against the live BakeX server at http://localhost:8001.
+These tests run against a local test server on BAKEX_UI_PORT (default 8001).
 They require:
   1. The Docker container (or local dev server) to be running: `docker compose up -d`
   2. Playwright browsers installed: `uv run playwright install chromium`
-  3. The ui marker enabled: `uv run pytest -m ui tests/ui/`
+  3. BAKEX_UI_TOKEN set to that test server's disposable admin token
+  4. Explicit opt-in: `BAKEX_RUN_UI=1 uv run pytest -m ui tests/ui/`
 
-All tests are skipped automatically when BAKEX_RUN_UI is not set.
+All tests are skipped automatically unless BAKEX_RUN_UI is 1.
 
 Test coverage:
   PAGE-01  Dashboard renders with correct title
@@ -38,7 +39,9 @@ import os
 import pytest
 from playwright.sync_api import Page, expect
 
-BASE_URL = "http://localhost:8001"
+_RUN_UI = os.environ.get("BAKEX_RUN_UI") == "1"
+_PORT = int(os.environ.get("BAKEX_UI_PORT", "8001")) if _RUN_UI else 8001
+BASE_URL = f"http://127.0.0.1:{_PORT}"
 
 # ---------------------------------------------------------------------------
 # Skip guard — tests are opt-in
@@ -51,7 +54,7 @@ BASE_URL = "http://localhost:8001"
 pytestmark = [
     pytest.mark.ui,
     pytest.mark.skipif(
-        not os.environ.get("BAKEX_RUN_UI"),
+        not _RUN_UI,
         reason="Set BAKEX_RUN_UI=1 to run Playwright UI tests",
     ),
 ]
@@ -60,6 +63,17 @@ pytestmark = [
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="session")
+def browser_context_args(browser_context_args):
+    token = os.environ.get("BAKEX_UI_TOKEN")
+    if not token:
+        pytest.fail("Set BAKEX_UI_TOKEN to the local test server's disposable admin token")
+    return {
+        **browser_context_args,
+        "http_credentials": {"origin": BASE_URL, "username": "tester", "password": token},
+    }
 
 
 def _goto(page: Page, path: str):

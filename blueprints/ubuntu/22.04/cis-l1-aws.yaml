@@ -33,7 +33,7 @@ target:
   os: ubuntu22.04
   arch: x86_64
   provider: aws
-  # Replace with the latest Ubuntu 22.04 official AMI for your region.
+  # Replace with your prepared Ubuntu 22.04 AMI for this region.
   # Find current IDs at: https://cloud-images.ubuntu.com/locator/ec2/
   base_image: ami-0c7217cdde317cfec   # Ubuntu 22.04 LTS, us-east-1 (x86_64)
   instance_type: t3.medium            # 2 vCPU / 4 GB RAM — sufficient for Ansible + oscap
@@ -92,11 +92,10 @@ users:
 # Compliance — which OpenSCAP benchmark + profile to enforce
 # --------------------------------------------------------------------------
 compliance:
-  benchmark: xccdf_org.ssgproject.content_benchmark_UBUNTU2204
+  benchmark: xccdf_org.ssgproject.content_benchmark_UBUNTU_22-04
   profile: xccdf_org.ssgproject.content_profile_cis_level1_server
-  # Ubuntu ships no SCAP content package (scap-security-guide / ssg-* don't exist
-  # in the Ubuntu archive). BakeX auto-downloads the matching datastream from a
-  # ComplianceAsCode/content release (checksum-verified) to the path below.
+  # Prepare the guest with Python 3, OpenSCAP and this datastream.
+  # Check the benchmark and profile against the installed content before building.
   datastream: /usr/share/xml/scap/ssg/content/ssg-ubuntu2204-ds.xml
   fail_on_findings: true
   severity_threshold: medium
