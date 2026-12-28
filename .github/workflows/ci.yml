@@ -153,7 +153,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
       - name: Invigil scorecard (report-only)
-        uses: invigil/invigil@933dc13cedceac9f75c2ccf9b66aa1f6851fa727  # v1.8.0
+        uses: invigil/invigil@b7a3bf87e905f1bbaf1802d16e45d76ed662d58d  # v1.9.0
         with:
           enforce: "false"
           # Fork PRs have a read-only token — skip the comment there.
