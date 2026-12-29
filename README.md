@@ -16,7 +16,9 @@ Review failed rule IDs and incomplete checks before changing a replacement image
 
 ## Quick Start
 
-**Start with a free PDF.** This example reads three synthetic results from the 0.11.0 source tree. It needs Python 3.11 or later and no VM, OpenSCAP installation or cloud account. [Try a BakeX scan](docs/scan-first.md).
+**Try the sample PDF with Python 3.11 or later.** The example uses three synthetic rule
+results from the 0.11.0 checkout. You can run it without a VM, OpenSCAP or a cloud account.
+To assess a machine, [scan a running guest](#scan-a-running-linux-vm) instead.
 
 ```bash
 git clone --depth 1 --branch v0.11.0 https://github.com/invicton/bakex.git
@@ -32,15 +34,17 @@ CIS recommendations: fail=1, pass=1
 Rule results: fail=1, pass=2
 ```
 
-Open the printed PDF path. CIS 1.4.1 has a passing and a failing rule, so the report counts
-one failed recommendation. CIS 7.1.11 passes. The 16-second duration comes from the saved
-example. This command reads XML and leaves your host unassessed. [Read the report guide](docs/scan-first.md#cis-reports).
+Open the printed PDF path. In the CIS control index, follow **1.4.1** to the failed UEFI
+check. The other rule for 1.4.1 passes, but a single failure marks the recommendation
+failed. CIS 7.1.11 passes. The 16 seconds shown belong to the saved assessment.
+[Read the report guide](docs/scan-first.md#cis-reports) or
+[share where you got stuck](https://github.com/invicton/bakex/issues/new?template=first_run.yml).
 
 <p align="center">
   <img src="docs/assets/scan-demo.gif" alt="BakeX sample scan and Ubuntu KVM export evidence" width="900">
 </p>
 
-The demo reads a sample assessment with one failed SSH rule, then inspects a report-only Ubuntu KVM export. [Reproduce the scan](docs/scan-first.md) or [build a disk](docs/build-images.md).
+The GIF uses a [second sample](docs/scan-first.md#try-a-second-example-with-text-output) with one failed SSH rule, then inspects a report-only [Ubuntu KVM export](docs/build-images.md).
 
 ## Scan a running Linux VM
 
@@ -60,7 +64,7 @@ No OpenSCAP installed? [The private baseline](docs/scan-first.md#private-linux-b
 runs six limited checks without sudo. It cannot establish CIS compliance.
 
 **Try one scan and [tell us where you got stuck](https://github.com/invicton/bakex/issues/new?template=first_run.yml).**
-Include the BakeX version, OS release, exit code and a sanitized observation. Keep hostnames,
+Could you identify a rule to investigate? Include the BakeX version, OS release, exit code and a sanitized observation. Keep hostnames,
 addresses, usernames, keys and raw reports out of public issues.
 
 ## Why BakeX
