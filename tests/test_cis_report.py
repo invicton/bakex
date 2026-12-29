@@ -170,11 +170,21 @@ def test_saved_pdf_cannot_override_evidence(tmp_path, capsys):
     assert "embedded" in json.loads(capsys.readouterr().out)["error"]
 
 
+def test_quick_start_command_matches_first_run_guides():
+    root = Path(__file__).resolve().parents[1]
+    command = "bakex scan --results examples/scans/sample-cis-mapping.xml --pdf --label demo"
+    for path in ("README.md", "docs/scan-first.md", ".github/ISSUE_TEMPLATE/first_run.yml", "AGENTS.md", "llms.txt"):
+        assert command in (root / path).read_text(), f"Check the first-run command in {path}"
+
+
 def test_quick_start_cis_example(tmp_path, capsys):
     from bakex import __version__
 
     sample = Path(__file__).resolve().parents[1] / "examples/scans/sample-cis-mapping.xml"
-    assert main(["scan", "--results", str(sample), "--pdf", "--json", "--output-dir", str(tmp_path)]) == 0
+    assert (
+        main(["scan", "--results", str(sample), "--pdf", "--label", "demo", "--json", "--output-dir", str(tmp_path)])
+        == 0
+    )
     data = json.loads(capsys.readouterr().out)
     assert data["counts"] == {"pass": 2, "fail": 1}
     assert data["control_results"] == {"1.4.1": "fail", "7.1.11": "pass"}

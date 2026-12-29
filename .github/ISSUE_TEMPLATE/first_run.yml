@@ -5,9 +5,22 @@ body:
   - type: markdown
     attributes:
       value: |
-        For [sample PDF feedback](https://github.com/invicton/bakex/issues/127) or [offline image tests](https://github.com/invicton/bakex/issues/133), reply there instead of opening a duplicate.
-        For a new trial, run `bakex scan --results examples/scans/sample-xccdf.xml --json` from the checkout with BakeX installed. Expect one pass and one failure.
+        For a review of the [published Ubuntu report](https://github.com/invicton/bakex/issues/127) or an [offline image test](https://github.com/invicton/bakex/issues/133), reply on the existing thread.
+        For the [quick start](https://github.com/invicton/bakex#quick-start), run `bakex scan --results examples/scans/sample-cis-mapping.xml --pdf --label demo` from the checkout with BakeX installed.
+        Expect one failed and one passed recommendation across three synthetic rule results. A setup problem is also worth reporting.
         Use public fixtures. Omit `--include-target-ip` for shared trials. Remove secrets, IPs, hostnames, paths and private findings. Do not attach native XML or private reports. Report vulnerabilities via SECURITY.md.
+  - type: dropdown
+    id: trial
+    attributes:
+      label: Which path did you try?
+      options:
+        - Quick start with saved XML and a PDF
+        - OpenSCAP scan inside a running guest
+        - Private baseline without OpenSCAP
+        - Installation only
+        - Other
+    validations:
+      required: true
   - type: dropdown
     id: tester
     attributes:
@@ -22,14 +35,16 @@ body:
     id: setup
     attributes:
       label: Version, OS, installation method and command
-      description: Include a public CI link if available.
+      description: Replace local paths and identifiers with placeholders. Include a public CI link only if safe to share.
     validations:
       required: true
   - type: textarea
     id: result
     attributes:
       label: Expected and observed result
-      description: Include the exit code and a short sanitized excerpt. Mention any steps you skipped.
+      description: |
+        Include the exit code if available and mention skipped steps. For the sample, could you trace CIS 1.4.1 to the failed check?
+        For a guest, did the result help you decide what to investigate? Keep actual findings private.
     validations:
       required: true
   - type: textarea

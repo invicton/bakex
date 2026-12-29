@@ -18,18 +18,16 @@ Bitcoin mining library by a different author and has never been connected to thi
 ## Quickstart
 
 ```bash
-git clone https://github.com/invicton/bakex.git
+git clone --depth 1 --branch v0.11.0 https://github.com/invicton/bakex.git
 cd bakex
-docker compose up -d
-```
-
-For the host CLI, run these commands from the checkout in an activated Python 3.11+ virtual environment. The sample assessment and schema validation work offline after installation.
-
-```bash
-python -m pip install .
-bakex scan --results examples/scans/sample-cis-mapping.xml --pdf --json
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install 'bakex==0.11.0'
+bakex scan --results examples/scans/sample-cis-mapping.xml --pdf --label demo
 bakex validate blueprints/ubuntu/22.04/cis-l1-aws.yaml --json
 ```
+
+Use Python 3.11 or later. The sample replays saved XML offline after installation. Expect two passing rules and one failure, with one passed and one failed CIS recommendation. To assess an authorized guest, follow the [OpenSCAP setup](docs/scan-first.md#local-guest-pdf) and run `bakex scan local` inside it. For the web application, see [Getting Started](docs/getting-started.md).
 
 Use [scan modes and exit codes](docs/scan-first.md) when consuming findings. Use the [build guide](docs/build-images.md) for Buildx archives, KVM disks, Kubernetes Jobs, desktop builds, and the JSON receipt contract. Check the build exit code before passing its artifact_id path to a downstream tool.
 

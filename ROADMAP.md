@@ -1,15 +1,20 @@
 # BakeX Roadmap
 
-BakeX's goal: **the layer that makes Ansible-Lockdown + OpenSCAP + every major
-cloud reliable and reviewable as code.** We integrate with the mainstream
-hardening ecosystem — we don't compete with it. That means absorbing its rough
-edges (Galaxy naming gotchas, SCAP profile-ID surprises, missing distro
-packages) so users never discover them, and contributing fixes upstream when
-the problem belongs there.
+## Current priorities
 
-Releases are milestone-based, not calendar-based. Every claim below follows the
-house rule: nothing ships as "supported" unless it has been verified end-to-end
-against real infrastructure, and every feature lands tests-first.
+[BakeX 0.11.0](CHANGELOG.md#0110--2026-12-24) can scan a running Linux guest,
+render saved OpenSCAP results as a PDF and compare findings across a KVM build.
+Both tested KVM recipes retained blocking findings. See the [build limits](docs/build-images.md#build-a-hardened-os-disk)
+before trying an export.
+
+- [ ] Recheck the [sample PDF](README.md#quick-start) on a clean installation at each release.
+- [ ] Collect three independent trials on authorized Linux guests or disposable builds.
+      Track sample replays separately. [Share a sanitized first run](https://github.com/invicton/bakex/issues/new?template=first_run.yml).
+- [ ] Reproduce setup problems and ask the original testers to retry the fixes.
+- [ ] Check that each release still reports failed and incomplete assessments accurately.
+
+The sections below retain earlier milestone goals. Open items describe outstanding work.
+The [changelog](CHANGELOG.md) records what shipped.
 
 ## v0.6 — Launch release
 
@@ -22,14 +27,8 @@ The "anyone arriving cold succeeds in 10 minutes" release.
       attestations, signed container image on GHCR alongside the PyPI package
 - [x] Supply-chain CI: OpenSSF Scorecard workflow, SHA-pinned actions,
       `uv sync --locked`, Python 3.11 + 3.12 matrix, coverage gate
-- [ ] **Scorecard ≥ 7** — the workflow runs and the badge is live, but the score is
-      **5.3**. Remaining gaps are branch protection, least-privilege token permissions,
-      and pinned-dependency triage. Tracked separately because the workflow shipping and
-      the score passing are two different things.
-- [ ] Clean-machine quickstart re-verified each release: clone → compose up → local
-      `kvm` build → compliance grade, no cloud account required
-- [ ] Demo GIF + real screenshots. The three SVGs in `docs/assets/` are illustrations,
-      not captures of a real run — this stays open until they are.
+- [ ] Sustain an [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/invicton/bakex) score of at least 7.
+- [x] Publish a [demo GIF](docs/assets/scan-demo.gif) and [screenshots](README.md#screenshots).
 
 ## v0.7 — Blueprint library depth
 
@@ -118,7 +117,7 @@ public, and deliberately ungated by date — they follow demand rather than lead
 - [ ] Upstream-first: fixes contributed to ComplianceAsCode, Ansible-Lockdown,
       and OpenSCAP where the bug belongs upstream
 - [x] GitHub Action for blueprint validation — `action.yml` at the repo root, so
-      `uses: invicton/bakex@v0.6.0`. Offline, annotates failures on the file, self-tested
+      `uses: invicton/bakex@73dc4f0fffb3b795ae1c5526ac8d61e397c0502f`. Offline, annotates failures on the file, self-tested
       by `.github/workflows/test-action.yml`. Build-triggering deliberately not included:
       it needs a reachable server and credentials, which is a different trust model from
       a validation step and belongs in its own action if anyone asks for it.

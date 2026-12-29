@@ -12,6 +12,10 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The [quick start](README.md#quick-start) and [scan guide](docs/scan-first.md) now explain how to trace a failed CIS recommendation to a rule in the sample PDF. The first-run form asks whether you replayed saved results or assessed a guest.
+
 ## [0.11.0] — 2026-12-24
 
 The [x86_64 KVM preview](docs/build-images.md#build-a-hardened-os-disk) covers Ubuntu 22.04 and AlmaLinux 9. Both retained blocking findings in local tests. Review the per-rule changes before deploying an image. The example blueprints keep enforcement enabled.

@@ -9,7 +9,18 @@ Choose the task that matches your input. The [quick start](../README.md#quick-st
 | Guest without OpenSCAP | [`bakex scan local --private --production-safe`](#private-linux-baseline) | Runs six baseline checks with limited scope. |
 | Powered-off disk | [`bakex scan --image disk.qcow2 --format qcow2`](#offline-linux-templates) | Three template checks by default. The separate offline CIS preview always has incomplete coverage. |
 
+**If you see “one of the arguments … is required”**, choose an input from the table.
+Running `bakex scan` alone exits 2 without assessing your machine. For the sample,
+run the first command from the repository root. Installing the package alone does
+not put the example XML in your working directory.
+
+[Share a first-run result](https://github.com/invicton/bakex/issues/new?template=first_run.yml).
+For the sample, tell us whether you could trace CIS 1.4.1 to the failed UEFI check.
+For a guest, tell us whether the report helped you choose what to investigate next.
+
 Local scan reports are distinct from the [audit API’s SARIF export](api.md). Review the profile, evidence scope and result counts before relying on any report. For feedback, share only the OS version, BakeX version, command with placeholders, exit status and first confusing step. Avoid uploading reports or machine details.
+
+### Try a second example with text output
 
 From the v0.11.0 repository checkout, install BakeX in a Python 3.11+ virtual environment with `python -m pip install 'bakex==0.11.0'`. Start by reading a small illustrative assessment. This path works offline after installation and needs neither a cloud account nor an OpenSCAP installation.
 
@@ -17,7 +28,7 @@ From the v0.11.0 repository checkout, install BakeX in a Python 3.11+ virtual en
 bakex scan --results examples/scans/sample-xccdf.xml
 ```
 
-Look for one passing rule and one high-severity failure about SSH empty passwords. Open report.txt in the printed directory for the findings in severity order. Report.json includes every rule, its outcome and its ID. Each invocation creates a new private subdirectory under data/scans. Use `--output-dir DIR` to keep the evidence elsewhere. Reading the sample demonstrates the report format. Choose one of the following commands to assess your own target.
+Look for one passing rule and one high-severity failure about SSH empty passwords. Open `report.txt` in the printed directory for the findings in severity order. `report.json` includes every rule, its outcome and its ID. Each invocation creates a new private subdirectory under data/scans. Use `--output-dir DIR` to keep the evidence elsewhere. Reading the sample demonstrates the report format. Choose one of the following commands to assess your own target.
 
 ### Why zero failures can still be incomplete
 
