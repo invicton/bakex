@@ -5,7 +5,7 @@ on:
     branches: ["main", "develop"]
   pull_request:
 
-# Read-only by default; the invigil job elevates what it needs.
+# Only the report-only scorecard job requests write access.
 permissions:
   contents: read
 
@@ -140,6 +140,58 @@ jobs:
               sys.exit(1)
           print(f"blueprint/template pairs in sync ({len(shared)} shared, no drift).")
           EOF
+
+  verify-wheel:
+    name: Install and scan with the candidate wheel
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
+        with:
+          python-version: "3.11"
+          enable-cache: false
+      - name: Build the wheel from the source distribution
+        run: uv build --out-dir "$RUNNER_TEMP/dist"
+      - name: Verify the installed CLI against the saved SSH example
+        shell: bash
+        run: |
+          shopt -s nullglob
+          wheels=("$RUNNER_TEMP"/dist/*.whl)
+          if (( ${#wheels[@]} != 1 )); then
+            echo "Expected one wheel, found ${#wheels[@]}" >&2
+            exit 1
+          fi
+          wheel="${wheels[0]}"
+          sha256sum "$wheel" > "$RUNNER_TEMP/wheel.sha256"
+          report="$RUNNER_TEMP/first-use.json"
+          # Invigil runs the installed console script outside the checkout.
+          uvx --python 3.11 invigil@1.9.0 verify "$wheel" \
+            --cmd "bakex scan --results '$GITHUB_WORKSPACE/examples/scans/sample-xccdf.xml' --json" \
+            --format json --output "$report" || {
+              if [[ -s "$report" ]]; then
+                jq -r '.detail, .wheels[].fix' "$report" >&2
+              fi
+              exit 1
+            }
+          sha256sum --check "$RUNNER_TEMP/wheel.sha256"
+          digest=$(cut -d' ' -f1 "$RUNNER_TEMP/wheel.sha256")
+          jq -e --arg digest "$digest" '
+            .status == "PASS" and (.wheels | length == 1) and
+            .wheels[0].sha256 == $digest
+          ' "$report" >/dev/null || { echo "Invigil did not verify the candidate digest" >&2; exit 1; }
+          echo "Verified wheel SHA-256 $digest"
+          jq -e '
+            .wheels[0].output | fromjson |
+            .counts == {"pass": 1, "fail": 1} and
+            (.rules | map({id, result}) | sort_by(.id)) == [
+              {"id": "xccdf_org.example_rule_log_permissions", "result": "pass"},
+              {"id": "xccdf_org.example_rule_ssh_empty_passwords", "result": "fail"}
+            ]
+          ' "$report" >/dev/null || { echo "Unexpected SSH sample results" >&2; exit 1; }
+          echo "SSH sample verified. Log permissions passed, empty passwords failed as expected."
 
   # Report-only: Invigil grades the repo's doctrine (see README badge); the
   # scorecard lands as a PR comment and in the job summary. Never blocks CI.
